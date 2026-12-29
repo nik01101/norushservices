@@ -10,6 +10,8 @@ import { useSpring } from '@/lib/use-spring';
 export interface LightboxImage {
   id: number;
   src: StaticImageData;
+  /** Small copy for the grid. */
+  thumb: StaticImageData;
   alt: string;
 }
 
@@ -164,7 +166,7 @@ export function Lightbox({ images }: { images: LightboxImage[] }) {
             style={{ visibility: index === i ? 'hidden' : undefined }}
           >
             <Image
-              src={image.src}
+              src={image.thumb}
               alt={image.alt}
               fill
               className="object-cover transition-transform duration-300 ease-in-out group-hover:scale-105"

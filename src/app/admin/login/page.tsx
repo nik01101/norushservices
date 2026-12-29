@@ -8,7 +8,7 @@ import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import Image from 'next/image';
-import logo from '../../../img/logo_png.png';
+import logo from '../../../img/logo.webp';
 import { Loader2 } from 'lucide-react';
 
 import { auth } from '@/firebaseConfig';

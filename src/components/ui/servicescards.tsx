@@ -10,7 +10,7 @@ import { ArrowRight } from 'lucide-react';
 import furnitureImage from '../../img/landing/3.webp';
 import mountingImage from '../../img/landing/2.webp';
 import trashImage from '../../img/landing/trashremoval.webp';
-import movingImage from '../../img/landing/1.png';
+import movingImage from '../../img/landing/1.webp';
 
 const localServices = [
     { id: 1, serviceId: 'furniture-assembly', name: 'Furniture Assembly', description: 'Expert assembly for your flat-pack furniture. Quick, reliable, and hassle-free.', price: '$50/Hr', imageUrl: furnitureImage, imageHint: 'furniture assembly'},
@@ -45,7 +45,6 @@ export function ServicesCards() {
                                     src={service.imageUrl}
                                     alt={service.name}
                                     fill
-                                    quality={85}
                                     placeholder="blur"
                                     className="object-cover transition-transform duration-300 hover:scale-105"
                                     sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 25vw"

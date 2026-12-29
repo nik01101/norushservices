@@ -1,7 +1,7 @@
 
 import Link from 'next/link';
 import Image from 'next/image';
-import logo from '../img/logo_png.png';
+import logo from '../img/logo.webp';
 import { Testimonials } from './ui/testimonies';
 import { ServicesCards } from './ui/servicescards';
 import {LandingCarousel} from './ui/landingpics';
@@ -21,7 +21,7 @@ export function HomePage() {
                   alt="No Rush Logo"
                   width={200}
                   height={100}
-                  quality="100"
+                  priority
                 />
               </div>
               <div className="space-y-7">

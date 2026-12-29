@@ -10,7 +10,7 @@ import { NavPill } from '@/components/tuls/NavPill';
 import { cn } from '@/lib/utils';
 import { CALL_HREF, PHONE, TEXT_HREF } from '@/lib/contact';
 import Image from 'next/image';
-import logo from '../img/icon_3.png';
+import logo from '../img/icon.webp';
 
 export function Header() {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
@@ -28,7 +28,7 @@ export function Header() {
     <header className="backdrop-blur-sm top-0 z-40 sticky">
       <div className="container mx-auto flex h-20 items-center justify-between px-4 md:px-6">
         <Link href="/" className="flex items-center gap-2 font-bold text-lg">
-          <Image src={logo} alt="No Rush logo" width={40} height={40} quality={100} />
+          <Image src={logo} alt="No Rush logo" width={40} height={40} priority />
           <div>
             <span className="leading-none">No Rush</span>
             <p className="text-xs font-normal text-muted-foreground -mt-1 leading-tight">
