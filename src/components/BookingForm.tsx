@@ -27,7 +27,7 @@ import { format } from 'date-fns';
 import { emailNewBooking } from '@/lib/booking-emails';
 import { LIMITS, MAX_DAYS_AHEAD } from '@/lib/limits';
 import { CALL_HREF, PHONE, TEXT_HREF } from '@/lib/contact';
-import { PRICE_NOTES } from '@/lib/pricing';
+import { priceNoteOf } from '@/lib/pricing';
 import { rememberBooking } from '@/lib/last-booking';
 
 const TAKEN = 'Sorry, that time is no longer available. Please pick another one.';
@@ -66,7 +66,7 @@ const [problem, setProblem] = useState('');
 const topRef = useRef<HTMLDivElement>(null);
 const detailsRef = useRef<HTMLDivElement>(null);
 const price = service.price ? service.price.replace(/^\$\$/, '$') : 'Fixed Rate';
-const priceNote = PRICE_NOTES[service.serviceId];
+const priceNote = priceNoteOf(service);
 
 // what gets saved, shown and emailed: the addresses with their apartment
 const fullAddress = withUnit(address, isMoving ? moveUnits.origin : unit);

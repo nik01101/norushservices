@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react';
 import { format } from 'date-fns';
-import { collection, doc, getDocs, limit, onSnapshot, orderBy, query, Timestamp, where, type DocumentData } from 'firebase/firestore';
+import { collection, doc, limit, onSnapshot, orderBy, query, Timestamp, where, type DocumentData } from 'firebase/firestore';
 import { db } from '@/firebaseConfig';
 import { dateIdOf, inShopTime, slotDate } from '@/lib/booking-slots';
 import type { MoveDetails } from '@/lib/moving';
+import { DEFAULT_SERVICES, priceNoteOf } from '@/lib/pricing';
 import { asDate, asMove, asText } from '@/lib/saved-data';
 
 /** What the admin panel reads from Firestore. Only an administrator may subscribe to bookings and messages. */
@@ -23,6 +24,9 @@ export interface Booking {
   additionalInfo: string;
   /** Written by an administrator. Never sent to the customer. */
   adminNotes: string;
+  /** In dollars. null when none was written. */
+  agreedPrice: number | null;
+  isPaid: boolean;
   customerAddress: string;
   move?: MoveDetails;
   status: BookingStatus;
@@ -62,6 +66,8 @@ const toBooking = (id: string, data: DocumentData): Booking => {
     dateId: dateIdOf(shopDate),
     additionalInfo: asText(data.additionalInfo),
     adminNotes: asText(data.adminNotes),
+    agreedPrice: typeof data.agreedPrice === 'number' ? data.agreedPrice : null,
+    isPaid: data.isPaid === true,
     customerAddress: asText(data.customerAddress),
     move: asMove(data.move),
     status: statusOf(data.status),
@@ -135,6 +141,72 @@ export function usePastBookings(todayId: string, count: number) {
   }, [todayId, count]);
 
   return { bookings, hasMore, error };
+}
+
+/** Every booking from one day up to, but not including, another. `null` while loading. */
+export function useBookingsBetween(startId: string, endId: string) {
+  const [found, setFound] = useState<{ range: string; bookings: Booking[] }>();
+  const [error, setError] = useState(false);
+  const range = `${startId} ${endId}`;
+
+  useEffect(() => {
+    const between = query(
+      collection(db, 'bookings'),
+      where('bookingDate', '>=', startOf(startId)),
+      where('bookingDate', '<', startOf(endId)),
+      orderBy('bookingDate', 'asc'),
+    );
+    return onSnapshot(between, (snapshot) => {
+      setFound({ range, bookings: snapshot.docs.map((d) => toBooking(d.id, d.data())) });
+      setError(false);
+    }, failed('bookings for the totals', setError));
+  }, [range, startId, endId]);
+
+  return { bookings: found?.range === range ? found.bookings : null, error };
+}
+
+/** The `count` bookings with the latest dates, newest first. */
+export function useRecentBookings(count: number) {
+  const [bookings, setBookings] = useState<Booking[] | null>(null);
+  const [hasMore, setHasMore] = useState(false);
+  const [error, setError] = useState(false);
+
+  useEffect(() => onSnapshot(
+    query(collection(db, 'bookings'), orderBy('bookingDate', 'desc'), limit(count + 1)),
+    (snapshot) => {
+      setBookings(snapshot.docs.slice(0, count).map((d) => toBooking(d.id, d.data())));
+      setHasMore(snapshot.docs.length > count);
+      setError(false);
+    },
+    failed('recent bookings', setError),
+  ), [count]);
+
+  return { bookings, hasMore, error };
+}
+
+/** Other bookings with the same phone number or the same email, newest first. */
+export function useCustomerHistory({ id, customerPhone, customerEmail }: Booking) {
+  const [byPhone, setByPhone] = useState<Booking[]>([]);
+  const [byEmail, setByEmail] = useState<Booking[]>([]);
+
+  useEffect(() => {
+    const watch = (field: string, value: string, set: (bookings: Booking[]) => void) => {
+      set([]);
+      if (!value) return () => {};
+      return onSnapshot(
+        query(collection(db, 'bookings'), where(field, '==', value), limit(50)),
+        (snapshot) => set(snapshot.docs.map((d) => toBooking(d.id, d.data()))),
+        (error) => console.error("Error loading a customer's bookings:", error),
+      );
+    };
+    const stopPhone = watch('customerPhone', customerPhone, setByPhone);
+    const stopEmail = watch('customerEmail', customerEmail, setByEmail);
+    return () => { stopPhone(); stopEmail(); };
+  }, [customerPhone, customerEmail]);
+
+  const all = new Map([...byPhone, ...byEmail].map((b) => [b.id, b]));
+  all.delete(id);
+  return [...all.values()].sort((a, b) => b.bookingDate.getTime() - a.bookingDate.getTime());
 }
 
 /** One booking, kept up to date. `undefined` while loading, `null` when it doesn't exist. */
@@ -235,22 +307,37 @@ export interface ServiceOption {
   /** What kind of service it is, such as `local-moving` */
   serviceId: string;
   name: string;
+  description: string;
+  price: string;
+  priceNote: string;
 }
 
 export function useServices() {
   const [services, setServices] = useState<ServiceOption[] | null>(null);
   const [error, setError] = useState(false);
   useEffect(() => {
-    getDocs(collection(db, 'services'))
-      .then((snapshot) => setServices(snapshot.docs
-        .map((d) => ({ id: d.id, serviceId: asText(d.data().serviceId), name: asText(d.data().name) }))
-        .sort((a, b) => a.name.localeCompare(b.name))))
-      .catch(failed('services', setError));
+    return onSnapshot(collection(db, 'services'), (snapshot) => {
+      setServices(snapshot.docs.map((d) => {
+        const { serviceId, name, description, price, priceNote } = d.data();
+        return {
+          id: d.id,
+          serviceId: asText(serviceId),
+          name: asText(name),
+          description: asText(description ?? DEFAULT_SERVICES[serviceId]?.description),
+          price: asText(price),
+          priceNote: priceNoteOf({ serviceId, priceNote }),
+        };
+      }).sort((a, b) => a.name.localeCompare(b.name)));
+      setError(false);
+    }, failed('services', setError));
   }, []);
   return { services, error };
 }
 
 const digits = (phone: string) => phone.replace(/[^\d+]/g, '');
+
+/** The same for "(212) 555-0100" and "+1 212 555 0100". */
+export const phoneKey = (phone: string) => phone.replace(/\D/g, '').slice(-10);
 
 // Customers type these values: only a number or an address may reach the link
 export const callHref = (phone: string) => `tel:${digits(phone)}`;

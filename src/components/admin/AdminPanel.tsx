@@ -6,7 +6,7 @@ import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import type { User } from 'firebase/auth';
 import { doc, updateDoc } from 'firebase/firestore';
-import { CalendarDays, ClipboardList, ExternalLink, LogOut, Mail, Sun } from 'lucide-react';
+import { BarChart3, CalendarDays, ClipboardList, ExternalLink, LogOut, Mail, Sun } from 'lucide-react';
 import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription,
   AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
@@ -16,11 +16,12 @@ import { db } from '@/firebaseConfig';
 import { useToast } from '@/hooks/use-toast';
 import { useBlockedDays, useBooking, useDefaultSlots, useNow, useUnreadMessages, useUpcomingBookings, type Booking } from '@/lib/admin-bookings';
 import { emailBookingRescheduled, emailBookingStatus } from '@/lib/booking-emails';
-import { claimMissingSlots, dateIdOf, inShopTime, moveBooking, SlotTakenError, updateBooking, type BookingClash } from '@/lib/booking-slots';
+import { claimMissingSlots, dateIdOf, inShopTime, moveBooking, SlotTakenError, updateBooking, type BookingChange, type BookingClash } from '@/lib/booking-slots';
 import { format } from 'date-fns';
 import { cn } from '@/lib/utils';
 import logo from '../../img/icon.webp';
 import { BookingDetail } from './BookingDetail';
+import { BusinessScreen } from './BusinessScreen';
 import { BookingsScreen } from './BookingsScreen';
 import { CalendarScreen } from './CalendarScreen';
 import { InboxScreen } from './InboxScreen';
@@ -34,6 +35,7 @@ const TABS = [
   { id: 'bookings', name: 'Bookings', icon: ClipboardList },
   { id: 'calendar', name: 'Calendar', icon: CalendarDays },
   { id: 'inbox', name: 'Inbox', icon: Mail },
+  { id: 'business', name: 'Business', icon: BarChart3 },
 ] as const;
 type Tab = (typeof TABS)[number]['id'];
 
@@ -81,6 +83,8 @@ export function AdminPanel({ user, onSignOut }: { user: User; onSignOut: () => v
     openedHere.current = true;
     window.history.pushState(null, '', `?tab=${tab}&booking=${encodeURIComponent(id)}`);
   };
+  /** From one booking to another: "back" closes both. */
+  const openAnother = (id: string) => window.history.replaceState(null, '', `?tab=${tab}&booking=${encodeURIComponent(id)}`);
   const openNewBooking = () => {
     openedHere.current = true;
     window.history.pushState(null, '', `?tab=${tab}&new`);
@@ -141,19 +145,20 @@ export function AdminPanel({ user, onSignOut }: { user: User; onSignOut: () => v
 
   // these two never email the customer
   const complete = async (booking: Booking) => {
-    if (await saveStatus(booking, 'Completed')) toast({ title: 'Job completed', description: 'You can find it under Bookings, Past.' });
+    if (await saveStatus(booking, 'Completed')) toast({ title: 'Job completed', description: booking.agreedPrice === null ? 'Open it to add what you charged.' : 'You can find it under Bookings, Past.' });
   };
   const reopen = async (booking: Booking) => {
     if (await saveStatus(booking, 'Confirmed')) toast({ title: 'Back to confirmed' });
   };
 
-  const saveNote = async (booking: Booking, adminNotes: string) => {
+  /** Saves details only the business sees. Returns whether it worked. */
+  const saveDetails = async (booking: Booking, change: BookingChange, title: string) => {
     try {
-      await updateBooking(db, booking.id, { adminNotes });
-      toast({ title: 'Note saved' });
+      await updateBooking(db, booking.id, change);
+      toast({ title });
       return true;
     } catch (err) {
-      console.error('Error saving a note:', err);
+      console.error('Error saving booking details:', err);
       toast({ title: 'Not saved', description: 'Check your connection and try again.', variant: 'destructive' });
       return false;
     }
@@ -238,7 +243,7 @@ export function AdminPanel({ user, onSignOut }: { user: User; onSignOut: () => v
             </span>
           </div>
 
-          {bookingsError && tab !== 'inbox' && <LoadError what="your bookings" />}
+          {bookingsError && tab !== 'inbox' && tab !== 'business' && <LoadError what="your bookings" />}
           {isAdding ? (
             <NewBookingScreen
               user={user} todayId={todayId} blockedDays={blockedDays} defaultSlots={defaultSlots} onClose={closeDetail}
@@ -263,6 +268,7 @@ export function AdminPanel({ user, onSignOut }: { user: User; onSignOut: () => v
             <CalendarScreen todayId={todayId} bookings={bookings} blockedDays={blockedDays} defaultSlots={defaultSlots} onOpen={openDetail} />
           )}
           {tab === 'inbox' && <InboxScreen unread={inbox} onMarkAsRead={markAsRead} />}
+          {tab === 'business' && <BusinessScreen user={user} now={now} todayId={todayId} onOpen={openDetail} />}
           </>
           )}
         </div>
@@ -271,7 +277,9 @@ export function AdminPanel({ user, onSignOut }: { user: User; onSignOut: () => v
       <BookingDetail
         open={!!openId} booking={openBooking} now={now} isBusy={busyId === openId} onClose={closeDetail}
         onConfirm={(b) => changeStatus(b, 'Confirmed')} onReschedule={setRescheduling} onCancel={setCancelling}
-        onComplete={complete} onReopen={reopen} onSaveNote={saveNote}
+        onComplete={complete} onReopen={reopen} onOpen={openAnother}
+        onSaveNote={(b, adminNotes) => saveDetails(b, { adminNotes }, 'Note saved')}
+        onSavePayment={(b, payment) => saveDetails(b, payment, payment.isPaid ? 'Marked as paid' : 'Price saved')}
       />
 
       {rescheduling && (

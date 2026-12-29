@@ -6,6 +6,8 @@ import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@/components/
 import { mapHref, quickTexts, type Booking } from '@/lib/admin-bookings';
 import { moveRows } from '@/lib/moving';
 import { BookingActions, Empty, Loading, StatusPill } from './parts';
+import { CustomerHistory } from './CustomerHistory';
+import { PaymentSection, type Payment } from './PaymentSection';
 import { PrivateNote } from './PrivateNote';
 
 interface BookingDetailProps {
@@ -20,6 +22,8 @@ interface BookingDetailProps {
   onCancel: (booking: Booking) => void;
   onComplete: (booking: Booking) => void;
   onReopen: (booking: Booking) => void;
+  onSavePayment: (booking: Booking, payment: Payment) => Promise<boolean>;
+  onOpen: (id: string) => void;
   onSaveNote: (booking: Booking, note: string) => Promise<boolean>;
 }
 
@@ -35,7 +39,7 @@ const Place = ({ label, address, children }: { label: string; address: string; c
 );
 
 /** Everything about one booking: the whole screen on a phone, a side panel on a computer. */
-export function BookingDetail({ open, booking, now, isBusy, onClose, onConfirm, onReschedule, onCancel, onComplete, onReopen, onSaveNote }: BookingDetailProps) {
+export function BookingDetail({ open, booking, now, isBusy, onClose, onConfirm, onReschedule, onCancel, onComplete, onReopen, onSaveNote, onSavePayment, onOpen }: BookingDetailProps) {
   const panel = useRef<HTMLDivElement>(null);
   const rows = booking?.move ? moveRows(booking.move) : [];
   const texts = booking ? quickTexts(booking, now) : [];
@@ -103,6 +107,7 @@ export function BookingDetail({ open, booking, now, isBusy, onClose, onConfirm, 
                 <div className="select-text">{booking.customerEmail}</div>
               </section>
 
+              {booking.status !== 'Cancelled' && <PaymentSection key={`payment-${booking.id}`} booking={booking} onSave={onSavePayment} />}
               <PrivateNote key={booking.id} booking={booking} onSave={onSaveNote} />
 
               {isPast && (booking.status === 'Confirmed' || booking.status === 'Pending') && (
@@ -128,6 +133,8 @@ export function BookingDetail({ open, booking, now, isBusy, onClose, onConfirm, 
                   </Button>
                 </div>
               )}
+
+              <CustomerHistory booking={booking} onOpen={onOpen} />
             </>
           )}
         </div>

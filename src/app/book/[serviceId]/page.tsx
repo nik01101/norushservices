@@ -4,7 +4,7 @@ import { ArrowLeft } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { BookingForm } from '@/components/BookingForm';
-import { PRICE_NOTES } from '@/lib/pricing';
+import { priceNoteOf } from '@/lib/pricing';
 import type { Service } from '@/lib/types';
 import { getGoogleMapsApiKey } from '@/lib/server-utils';
 import { db } from '@/firebaseConfig';
@@ -21,10 +21,9 @@ async function getServiceByServiceId(serviceId: string): Promise<Service> {
   }
 
   const serviceDoc = querySnapshot.docs[0];
-  return {
-    id: serviceDoc.id, 
-    ...serviceDoc.data(),
-  } as Service;
+  const { serviceId: kind, name, description, price, priceNote } = serviceDoc.data();
+  // only plain texts: the form runs in the browser and can't receive Firestore's dates
+  return { id: serviceDoc.id, serviceId: kind, name, description, price, priceNote };
 }
 
 async function getAvailability() {
@@ -97,7 +96,7 @@ export default async function BookingPage({ params }: { params: Promise<{ servic
             <CardTitle className="text-3xl font-bold font-headline">{service.name}</CardTitle>
             <CardDescription className="text-lg">{service.description}</CardDescription>
             <p className="pt-2 font-bold">{service.price ? service.price.replace(/^\$\$/, '$') : 'Fixed Rate'}</p>
-            {PRICE_NOTES[service.serviceId] && <p className="text-sm">{PRICE_NOTES[service.serviceId]}</p>}
+            {priceNoteOf(service) && <p className="text-sm">{priceNoteOf(service)}</p>}
           </CardHeader>
           <CardContent className="px-4 py-8 sm:p-8">
             <BookingForm 

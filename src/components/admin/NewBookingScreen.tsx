@@ -11,6 +11,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { addBooking, mapsKeyForAdmin } from '@/lib/admin-actions';
 import { useServices, type TimeSlot } from '@/lib/admin-bookings';
 import { LIMITS } from '@/lib/limits';
+import { parsePrice } from '@/lib/money';
 import { EMPTY_MOVE, MOVING_SERVICE_ID, type MoveDetails } from '@/lib/moving';
 import { phoneFromInput } from '@/lib/phone';
 import { Loading, LoadError, ScreenTitle } from './parts';
@@ -56,6 +57,7 @@ export function NewBookingScreen({ user, todayId, blockedDays, defaultSlots, onC
   const [units, setUnits] = useState<MoveUnits>({ origin: '', destination: '' });
   const [info, setInfo] = useState('');
   const [notes, setNotes] = useState('');
+  const [price, setPrice] = useState('');
   const [problem, setProblem] = useState('');
   const [isSaving, setIsSaving] = useState(false);
 
@@ -74,6 +76,8 @@ export function NewBookingScreen({ user, todayId, blockedDays, defaultSlots, onC
     if (isMoving ? !(move.origin && move.destination) : !address) {
       return setProblem('Choose the address from the suggestions, or use it as typed.');
     }
+    const agreedPrice = parsePrice(price);
+    if (agreedPrice === undefined) return setProblem('Write the price as an amount, such as 120 or 85.50.');
     setProblem('');
     setIsSaving(true);
     try {
@@ -87,6 +91,7 @@ export function NewBookingScreen({ user, todayId, blockedDays, defaultSlots, onC
         ...(isMoving && { move: fullMove }),
         additionalInfo: info,
         adminNotes: notes,
+        agreedPrice,
         dateId: when.dateId,
         time: when.time,
       }, await user.getIdToken());
@@ -164,7 +169,12 @@ export function NewBookingScreen({ user, todayId, blockedDays, defaultSlots, onC
           )}
         </Section>
 
-        <Section title="Notes">
+        <Section title="Price and notes">
+          <div className="space-y-2">
+            <Label htmlFor="new-price">Agreed price in dollars (optional)</Label>
+            <Input id="new-price" className="h-12" inputMode="decimal" autoComplete="off" maxLength={10} value={price} onChange={(e) => setPrice(e.target.value)} />
+            <div className="text-xs text-muted-foreground">Only you see this.</div>
+          </div>
           <div className="space-y-2">
             <Label htmlFor="new-info">Job details (optional)</Label>
             <Textarea id="new-info" maxLength={LIMITS.additionalInfo} value={info} onChange={(e) => setInfo(e.target.value)} />
