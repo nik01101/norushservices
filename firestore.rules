@@ -10,6 +10,16 @@ service cloud.firestore {
              && exists(/databases/$(database)/documents/admins/$(request.auth.uid));
     }
     
+    // Visitors can send any value, so every text they save has a type and a maximum length.
+    // Keep these limits in step with src/lib/limits.ts.
+    function isText(value, min, max) {
+      return value is string && value.size() >= min && value.size() <= max;
+    }
+
+    function isEmail(value) {
+      return isText(value, 3, 254) && value.matches('^[^@\\s]+@[^@\\s]+$');
+    }
+
     // Services catalog: Publicly readable, writeable only by an administrator
     match /services/{serviceId} {
       allow read: if true;
@@ -48,7 +58,8 @@ service cloud.firestore {
              && int(id[3][0:2]) == hour
              && id[3][2:4] == time[1]
              && booking.bookingDate in [wall + duration.value(4, 'h'), wall + duration.value(5, 'h')]
-             && booking.bookingDate > request.time;
+             && booking.bookingDate > request.time
+             && booking.bookingDate < request.time + duration.value(366, 'd');
     }
 
     // The day is not blocked and the hour is switched on, for that day or by default
@@ -77,12 +88,41 @@ service cloud.firestore {
                         || getAfter(/databases/$(database)/documents/bookings/$(resource.data.bookingId)).data.slotId != slotId);
     }
 
+    // The details of a moving booking
+    function isMove(move) {
+      return move is map
+             && move.keys().hasOnly(['origin', 'originFloor', 'originElevator', 'destination',
+                                     'destinationFloor', 'destinationElevator', 'homeSize'])
+             && isText(move.origin, 1, 300)
+             && isText(move.originFloor, 1, 10)
+             && isText(move.originElevator, 1, 10)
+             && isText(move.destination, 1, 300)
+             && isText(move.destinationFloor, 1, 10)
+             && isText(move.destinationElevator, 1, 10)
+             && isText(move.homeSize, 1, 40);
+    }
+
+    function isBookingRequest(booking) {
+      return booking.keys().hasOnly(['serviceId', 'serviceName', 'servicePrice', 'customerName',
+                                     'customerEmail', 'customerPhone', 'customerAddress', 'move',
+                                     'additionalInfo', 'bookingDate', 'slotId', 'slotTime',
+                                     'status', 'createdAt'])
+             && isText(booking.serviceId, 1, 128)
+             && isText(booking.serviceName, 1, 200)
+             && isText(booking.servicePrice, 0, 100)
+             && isText(booking.customerName, 1, 100)
+             && isEmail(booking.customerEmail)
+             && isText(booking.customerPhone, 1, 40)
+             && isText(booking.customerAddress, 1, 300)
+             && isText(booking.additionalInfo, 0, 2000)
+             && (!('move' in booking) || isMove(booking.move))
+             && booking.status == 'pending'
+             && booking.createdAt == request.time;
+    }
+
     // Bookings: Public can submit requests; only an administrator can view, update status, or delete
     match /bookings/{bookingId} {
-      allow create: if request.resource.data.customerEmail is string 
-                    && request.resource.data.customerName is string
-                    && request.resource.data.serviceId is string
-                    && request.resource.data.status == 'pending'
+      allow create: if isBookingRequest(request.resource.data)
                     && slotMatches(request.resource.data)
                     && isOffered(request.resource.data.slotId[0:10], request.resource.data.slotTime)
                     && hasSlot(bookingId, request.resource.data.slotId);
@@ -95,9 +135,13 @@ service cloud.firestore {
 
     // Contact messages: Public can submit inquiries; only an administrator can view or manage
     match /contact_messages/{messageId} {
-      allow create: if request.resource.data.email is string 
-                    && request.resource.data.message is string
-                    && request.resource.data.status == 'unread';
+      allow create: if request.resource.data.keys().hasOnly(['name', 'email', 'phone', 'message', 'status', 'createdAt'])
+                    && isText(request.resource.data.name, 1, 100)
+                    && isEmail(request.resource.data.email)
+                    && isText(request.resource.data.phone, 1, 40)
+                    && isText(request.resource.data.message, 1, 5000)
+                    && request.resource.data.status == 'unread'
+                    && request.resource.data.createdAt == request.time;
       allow read, update, delete: if isAdmin();
     }
 

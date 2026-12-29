@@ -18,10 +18,11 @@ import { format } from 'date-fns';
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
 import { db, auth } from '@/firebaseConfig';
 import { onAuthStateChanged, signOut, type User } from 'firebase/auth';
-import { collection, query, orderBy, onSnapshot, doc, updateDoc, Timestamp, setDoc, getDocs, getDoc, where, limit, startAfter, endBefore, limitToLast } from 'firebase/firestore';
+import { collection, query, orderBy, onSnapshot, doc, updateDoc, Timestamp, setDoc, getDocs, getDoc, where, limit, startAfter, endBefore, limitToLast, type DocumentData } from 'firebase/firestore';
 import { claimMissingSlots, dateIdOf, dayFromId, inShopTime, moveBooking, setBookingStatus, slotKey, SlotTakenError, type BookingClash } from '@/lib/booking-slots';
 import { moveRows, type MoveDetails } from '@/lib/moving';
 import { emailBookingStatus } from '@/lib/booking-emails';
+import { asDate, asMove, asText } from '@/lib/saved-data';
 
 interface ContactMessage {
   id: string;
@@ -30,7 +31,7 @@ interface ContactMessage {
   phone?: string;
   message: string;
   status: 'read' | 'unread';
-  createdAt: Date;
+  createdAt: Date | null;
 }
 interface Booking {
   id: string;
@@ -48,6 +49,31 @@ interface TimeSlot {
   time: string;
   available: boolean;
 }
+
+const MESSAGES_PER_PAGE = 25;
+
+const toBooking = (id: string, data: DocumentData): Booking => ({
+  id,
+  customerName: asText(data.customerName),
+  customerEmail: asText(data.customerEmail),
+  customerPhone: asText(data.customerPhone),
+  serviceName: asText(data.serviceName),
+  bookingDate: asDate(data.bookingDate) ?? new Date(0),
+  additionalInfo: asText(data.additionalInfo),
+  customerAddress: asText(data.customerAddress),
+  move: asMove(data.move),
+  status: asText(data.status) as Booking['status'],
+});
+
+const toMessage = (id: string, data: DocumentData): ContactMessage => ({
+  id,
+  name: asText(data.name),
+  email: asText(data.email),
+  phone: asText(data.phone),
+  message: asText(data.message),
+  status: data.status === 'unread' ? 'unread' : 'read',
+  createdAt: asDate(data.createdAt),
+});
 
 export default function AdminDashboard() {
   const router = useRouter();
@@ -88,6 +114,8 @@ export default function AdminDashboard() {
 
   const [messages, setMessages] = useState<ContactMessage[]>([]);
   const [isLoadingMessages, setIsLoadingMessages] = useState(true);
+  const [messagesShown, setMessagesShown] = useState(MESSAGES_PER_PAGE);
+  const [hasMoreMessages, setHasMoreMessages] = useState(false);
 
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [selectedDate, setSelectedDate] = useState<Date | undefined>();
@@ -147,7 +175,7 @@ export default function AdminDashboard() {
         const docsInView = querySnapshot.docs.map(d => d.ref);
         docsInViewRefs.current = docsInView;
 
-        const loaded: Booking[] = querySnapshot.docs.map(doc => ({ id: doc.id, ...doc.data(), bookingDate: (doc.data().bookingDate as Timestamp).toDate() } as Booking));
+        const loaded: Booking[] = querySnapshot.docs.map(doc => toBooking(doc.id, doc.data()));
         
         // merge into allDocsRef so real-time listener has fresh data to work with
         const updatedMap = new Map(allDocsRef.current);
@@ -188,7 +216,7 @@ export default function AdminDashboard() {
     docsInViewRefs.current.forEach(ref => {
       const unsub = onSnapshot(ref, (docSnap) => {
         if (!docSnap.exists()) return;
-        const booking: Booking = { id: docSnap.id, ...docSnap.data(), bookingDate: (docSnap.data().bookingDate as Timestamp).toDate() } as Booking;
+        const booking: Booking = toBooking(docSnap.id, docSnap.data());
 
         const updatedMap = new Map(allDocsRef.current);
         const wasExisting = updatedMap.has(booking.id);
@@ -319,20 +347,17 @@ export default function AdminDashboard() {
   }, [newDate, defaultTimeSlots, reschedulingBooking]);
 
   useEffect(() => {
-    const messagesQuery = query(collection(db, 'contact_messages'), orderBy('createdAt', 'desc'));
+    // one more than shown, to know if there are older ones
+    const messagesQuery = query(collection(db, 'contact_messages'), orderBy('createdAt', 'desc'), limit(messagesShown + 1));
     
     const unsubscribe = onSnapshot(messagesQuery, (querySnapshot) => {
-        const messagesData = querySnapshot.docs.map(doc => ({
-            id: doc.id,
-            ...doc.data(),
-            createdAt: (doc.data().createdAt as Timestamp).toDate(),
-        } as ContactMessage));
-        setMessages(messagesData);
+        setMessages(querySnapshot.docs.slice(0, messagesShown).map(doc => toMessage(doc.id, doc.data())));
+        setHasMoreMessages(querySnapshot.docs.length > messagesShown);
         setIsLoadingMessages(false);
     });
 
     return () => unsubscribe(); 
-}, []);
+}, [messagesShown]);
 
 const handleMarkAsRead = async (messageId: string) => {
     const messageDocRef = doc(db, 'contact_messages', messageId);
@@ -499,7 +524,7 @@ const handleUpdateStatus = async (booking: Booking, status: 'Confirmed' | 'Pendi
                                           <Badge variant="secondary">Read</Badge>
                                       )}
                                       <span className="text-xs text-muted-foreground">
-                                          {format(msg.createdAt, 'MMM d, p')}
+                                          {msg.createdAt ? format(msg.createdAt, 'MMM d, p') : 'No date'}
                                       </span>
                                   </div>
                               </CardHeader>
@@ -518,6 +543,11 @@ const handleUpdateStatus = async (booking: Booking, status: 'Confirmed' | 'Pendi
                               </CardContent>
                           </Card>
                       ))}
+                      {hasMoreMessages && (
+                          <Button variant="outline" className="w-full" onClick={() => setMessagesShown(shown => shown + MESSAGES_PER_PAGE)}>
+                              Show older messages
+                          </Button>
+                      )}
                   </div>
               )}
           </div>

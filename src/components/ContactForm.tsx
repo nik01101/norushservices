@@ -7,6 +7,7 @@ import { phoneFromInput } from '@/lib/phone';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
+import { LIMITS } from '@/lib/limits';
 import { db } from '@/firebaseConfig';
 import { collection, addDoc, serverTimestamp } from 'firebase/firestore';
 
@@ -72,6 +73,7 @@ export function ContactForm() {
                 <Label htmlFor="name">Name</Label>
                 <Input 
                     id="name" 
+                    maxLength={LIMITS.name}
                     required 
                     value={name}
                     onChange={(e) => setName(e.target.value)}
@@ -81,6 +83,7 @@ export function ContactForm() {
                 <Label htmlFor="email">Email</Label>
                 <Input 
                     id="email" 
+                    maxLength={LIMITS.email}
                     type="email" 
                     required 
                     value={email}
@@ -91,6 +94,7 @@ export function ContactForm() {
                 <Label htmlFor="phone">Phone Number</Label>
                 <Input 
                     id="phone" 
+                    maxLength={LIMITS.phone}
                     type="tel" 
                     required 
                     value={phone} 
@@ -101,6 +105,7 @@ export function ContactForm() {
                 <Label htmlFor="message">Message</Label>
                 <Textarea 
                     id="message" 
+                    maxLength={LIMITS.message}
                     required 
                     value={message}
                     onChange={(e) => setMessage(e.target.value)}

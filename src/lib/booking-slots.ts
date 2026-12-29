@@ -12,6 +12,7 @@ import {
   where,
   type Firestore,
 } from 'firebase/firestore';
+import { asText } from '@/lib/saved-data';
 
 /**
  * One booking per hour.
@@ -190,7 +191,7 @@ export async function claimMissingSlots(db: Firestore): Promise<BookingClash[]> 
       if (!(error instanceof SlotTakenError)) throw error;
       clashes.push({
         id: booking.id,
-        customerName: booking.data().customerName,
+        customerName: asText(booking.data().customerName),
         bookingDate: booking.data().bookingDate.toDate(),
       });
     }
