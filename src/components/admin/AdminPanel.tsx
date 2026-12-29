@@ -16,7 +16,7 @@ import { db } from '@/firebaseConfig';
 import { useToast } from '@/hooks/use-toast';
 import { useBlockedDays, useBooking, useDefaultSlots, useNow, useUnreadMessages, useUpcomingBookings, type Booking } from '@/lib/admin-bookings';
 import { emailBookingRescheduled, emailBookingStatus } from '@/lib/booking-emails';
-import { claimMissingSlots, dateIdOf, inShopTime, moveBooking, setBookingStatus, SlotTakenError, type BookingClash } from '@/lib/booking-slots';
+import { claimMissingSlots, dateIdOf, inShopTime, moveBooking, SlotTakenError, updateBooking, type BookingClash } from '@/lib/booking-slots';
 import { format } from 'date-fns';
 import { cn } from '@/lib/utils';
 import logo from '../../img/icon.webp';
@@ -24,6 +24,7 @@ import { BookingDetail } from './BookingDetail';
 import { BookingsScreen } from './BookingsScreen';
 import { CalendarScreen } from './CalendarScreen';
 import { InboxScreen } from './InboxScreen';
+import { NewBookingScreen } from './NewBookingScreen';
 import { LoadError } from './parts';
 import { RescheduleDialog } from './RescheduleDialog';
 import { TodayScreen } from './TodayScreen';
@@ -46,6 +47,7 @@ export function AdminPanel({ user, onSignOut }: { user: User; onSignOut: () => v
   const params = useSearchParams();
   const tab: Tab = TABS.find((t) => t.id === params.get('tab'))?.id ?? 'today';
   const openId = params.get('booking');
+  const isAdding = params.has('new');
   const openedHere = useRef(false);
 
   const { bookings, error: bookingsError } = useUpcomingBookings(todayId);
@@ -68,16 +70,21 @@ export function AdminPanel({ user, onSignOut }: { user: User; onSignOut: () => v
   }, []);
 
   useEffect(() => {
-    if (!openId) openedHere.current = false;
-  }, [openId]);
+    if (!openId && !isAdding) openedHere.current = false;
+  }, [openId, isAdding]);
 
   const goToTab = (next: Tab) => {
-    if (next !== tab) window.history.pushState(null, '', `?tab=${next}`);
+    if (next !== tab || isAdding) window.history.pushState(null, '', `?tab=${next}`);
     window.scrollTo(0, 0);
   };
   const openDetail = (id: string) => {
     openedHere.current = true;
     window.history.pushState(null, '', `?tab=${tab}&booking=${encodeURIComponent(id)}`);
+  };
+  const openNewBooking = () => {
+    openedHere.current = true;
+    window.history.pushState(null, '', `?tab=${tab}&new`);
+    window.scrollTo(0, 0);
   };
   const closeDetail = () => {
     if (openedHere.current) window.history.back();
@@ -85,7 +92,15 @@ export function AdminPanel({ user, onSignOut }: { user: User; onSignOut: () => v
   };
 
   /** Runs after the change is saved. The change stands even if the email fails. */
-  const tellCustomer = async (send: (id: string, idToken: string) => Promise<boolean>, booking: Booking, title: string) => {
+  const tellCustomer = async (
+    send: (id: string, idToken: string) => Promise<boolean>,
+    booking: Pick<Booking, 'id' | 'customerName' | 'customerEmail'>,
+    title: string,
+  ) => {
+    if (!booking.customerEmail) {
+      toast({ title, description: `${booking.customerName} has no email here. Call or text them.` });
+      return;
+    }
     let sent = false;
     try {
       sent = await send(booking.id, await user.getIdToken());
@@ -97,11 +112,13 @@ export function AdminPanel({ user, onSignOut }: { user: User; onSignOut: () => v
       : { title, description: `The email to ${booking.customerName} could not be sent. Please call or text them.`, variant: 'destructive' });
   };
 
-  const changeStatus = async (booking: Booking, status: 'Confirmed' | 'Cancelled') => {
+  /** Saves a status. Returns whether it worked. */
+  const saveStatus = async (booking: Booking, status: 'Confirmed' | 'Cancelled' | 'Completed') => {
     setBusyId(booking.id);
     try {
-      await setBookingStatus(db, booking.id, status);
+      await updateBooking(db, booking.id, { status });
       setClashes((prev) => prev.filter((clash) => clash.id !== booking.id));
+      return true;
     } catch (err) {
       console.error('Error updating status:', err);
       toast({
@@ -111,11 +128,35 @@ export function AdminPanel({ user, onSignOut }: { user: User; onSignOut: () => v
           : 'Check your connection and try again.',
         variant: 'destructive',
       });
-      return;
+      return false;
     } finally {
       setBusyId(null);
     }
+  };
+
+  const changeStatus = async (booking: Booking, status: 'Confirmed' | 'Cancelled') => {
+    if (!(await saveStatus(booking, status))) return;
     await tellCustomer(emailBookingStatus, booking, status === 'Confirmed' ? 'Booking confirmed' : 'Booking cancelled');
+  };
+
+  // these two never email the customer
+  const complete = async (booking: Booking) => {
+    if (await saveStatus(booking, 'Completed')) toast({ title: 'Job completed', description: 'You can find it under Bookings, Past.' });
+  };
+  const reopen = async (booking: Booking) => {
+    if (await saveStatus(booking, 'Confirmed')) toast({ title: 'Back to confirmed' });
+  };
+
+  const saveNote = async (booking: Booking, adminNotes: string) => {
+    try {
+      await updateBooking(db, booking.id, { adminNotes });
+      toast({ title: 'Note saved' });
+      return true;
+    } catch (err) {
+      console.error('Error saving a note:', err);
+      toast({ title: 'Not saved', description: 'Check your connection and try again.', variant: 'destructive' });
+      return false;
+    }
   };
 
   const reschedule = async (booking: Booking, dateId: string, time: string) => {
@@ -198,23 +239,39 @@ export function AdminPanel({ user, onSignOut }: { user: User; onSignOut: () => v
           </div>
 
           {bookingsError && tab !== 'inbox' && <LoadError what="your bookings" />}
+          {isAdding ? (
+            <NewBookingScreen
+              user={user} todayId={todayId} blockedDays={blockedDays} defaultSlots={defaultSlots} onClose={closeDetail}
+              onSaved={(booking, sendEmail) => {
+                // replaces the form, so "back" doesn't return to it
+                window.history.replaceState(null, '', `?tab=${tab}&booking=${booking.id}`);
+                if (sendEmail && booking.customerEmail) tellCustomer(emailBookingStatus, booking, 'Booking saved');
+                else toast({ title: 'Booking saved' });
+              }}
+            />
+          ) : (
+          <>
           {tab === 'today' && (
             <TodayScreen
               now={now} todayId={todayId} bookings={bookings} clashes={clashes} busyId={busyId}
               onOpen={openDetail} onConfirm={(b) => changeStatus(b, 'Confirmed')} onCancel={setCancelling}
+              onComplete={complete} onAdd={openNewBooking}
             />
           )}
-          {tab === 'bookings' && <BookingsScreen now={now} todayId={todayId} upcoming={bookings} onOpen={openDetail} />}
+          {tab === 'bookings' && <BookingsScreen now={now} todayId={todayId} upcoming={bookings} onOpen={openDetail} onAdd={openNewBooking} />}
           {tab === 'calendar' && (
             <CalendarScreen todayId={todayId} bookings={bookings} blockedDays={blockedDays} defaultSlots={defaultSlots} onOpen={openDetail} />
           )}
           {tab === 'inbox' && <InboxScreen unread={inbox} onMarkAsRead={markAsRead} />}
+          </>
+          )}
         </div>
       </div>
 
       <BookingDetail
         open={!!openId} booking={openBooking} now={now} isBusy={busyId === openId} onClose={closeDetail}
         onConfirm={(b) => changeStatus(b, 'Confirmed')} onReschedule={setRescheduling} onCancel={setCancelling}
+        onComplete={complete} onReopen={reopen} onSaveNote={saveNote}
       />
 
       {rescheduling && (
@@ -231,7 +288,9 @@ export function AdminPanel({ user, onSignOut }: { user: User; onSignOut: () => v
             <AlertDialogTitle className="font-body">{isDecline ? 'Decline this request?' : 'Cancel this booking?'}</AlertDialogTitle>
             <AlertDialogDescription>
               {cancelling && `${cancelling.customerName}, ${format(cancelling.shopDate, "EEE, MMM d 'at' h:mm a")}. `}
-              We will email the customer that it is cancelled, and the time opens up for others.
+              {cancelling?.customerEmail
+                ? 'We will email the customer that it is cancelled, and the time opens up for others.'
+                : 'The time opens up for others. This customer has no email here, so call or text them.'}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter className="gap-2 sm:space-x-0">
@@ -240,7 +299,7 @@ export function AdminPanel({ user, onSignOut }: { user: User; onSignOut: () => v
               className="h-12 bg-[#b91c1c] text-white hover:bg-[#991b1b]"
               onClick={() => cancelling && changeStatus(cancelling, 'Cancelled')}
             >
-              {isDecline ? 'Decline and email customer' : 'Cancel and email customer'}
+              {isDecline ? 'Decline' : 'Cancel booking'}{cancelling?.customerEmail && ' and email customer'}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

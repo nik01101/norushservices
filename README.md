@@ -32,8 +32,10 @@ Customers pick a service and book an open time. The business confirms, reschedul
 
 - A panel made for the phone: today's jobs, bookings, calendar and inbox.
 - Call, text or open the map for a customer in one tap.
-- Confirm, cancel or reschedule bookings, and search all of them.
-- Block a whole day, or switch single hours on and off.
+- Confirm, cancel, reschedule or complete bookings, and search all of them.
+- Add a booking by hand for customers who call, with private notes.
+- Ready-made texts such as "On my way".
+- Set the usual hours, block one or several days, or switch single hours on and off.
 - Read the messages sent from the contact form.
 - An email alert for every new booking.
 
@@ -128,6 +130,10 @@ The cards on the home and services pages are written in `src/components/ui/servi
 ### One booking per hour
 
 Each active booking owns one document in `booked_slots`, named after its date and time. The booking and its slot are saved together, and `firestore.rules` refuses a second booking for the same hour. Cancelling a booking frees its hour. All times are New York time. The logic is in `src/lib/booking-slots.ts`.
+
+### Bookings added by hand
+
+The admin panel saves these on the server, in `src/lib/admin-actions.ts`, because `firestore.rules` only accepts requests with an email and with status `pending`. Every function there must first check that the caller is an administrator. `adminNotes` on a booking is the private note: never put it in an email.
 
 ### Emails
 

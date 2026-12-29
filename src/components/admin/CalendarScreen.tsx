@@ -1,14 +1,17 @@
 import { useState } from 'react';
 import { format } from 'date-fns';
-import { doc, setDoc, Timestamp } from 'firebase/firestore';
+import { deleteField, doc, setDoc, Timestamp, writeBatch } from 'firebase/firestore';
+import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import { db } from '@/firebaseConfig';
 import { useToast } from '@/hooks/use-toast';
 import { useDay, type Booking, type TimeSlot } from '@/lib/admin-bookings';
 import { dateIdOf, dayFromId, slotKey } from '@/lib/booking-slots';
+import { BlockDaysDialog } from './BlockDaysDialog';
 import { DayPickerCalendar } from './DayPickerCalendar';
-import { BookingRow, Empty, Loading, ScreenTitle, SectionTitle } from './parts';
+import { BookingRow, Empty, FilterChip, Loading, ScreenTitle, SectionTitle } from './parts';
+import { UsualHours } from './UsualHours';
 
 interface CalendarScreenProps {
   todayId: string;
@@ -22,24 +25,50 @@ export function CalendarScreen({ todayId, bookings, blockedDays, defaultSlots, o
   const { toast } = useToast();
   const [dateId, setDateId] = useState(todayId);
   const day = useDay(dateId);
+  const [showUsual, setShowUsual] = useState(false);
+  const [isBlocking, setIsBlocking] = useState(false);
 
   const active = bookings?.filter((b) => b.status !== 'Cancelled') ?? [];
   const jobs = active.filter((b) => b.dateId === dateId);
   const booked = new Set(jobs.map((b) => format(b.shopDate, 'HHmm')));
   const slots = day?.slots ?? defaultSlots;
 
-  const save = async (change: { isBlocked: boolean } | { timeSlots: TimeSlot[] }) => {
+  const attempt = async (saving: Promise<void>) => {
     try {
-      await setDoc(doc(db, 'daily_availability', dateId), { ...change, date: Timestamp.fromDate(dayFromId(dateId)) }, { merge: true });
+      await saving;
+      return true;
     } catch (error) {
-      console.error('Error saving a day:', error);
+      console.error('Error saving hours:', error);
       toast({ title: 'Not saved', description: 'Check your connection and try again.', variant: 'destructive' });
+      return false;
     }
+  };
+
+  const dayDoc = (id: string) => doc(db, 'daily_availability', id);
+  const dateOf = (id: string) => ({ date: Timestamp.fromDate(dayFromId(id)) });
+
+  const save = (change: { isBlocked: boolean } | { timeSlots: TimeSlot[] }) =>
+    attempt(setDoc(dayDoc(dateId), { ...change, ...dateOf(dateId) }, { merge: true }));
+  const followUsualHours = () => attempt(setDoc(dayDoc(dateId), { timeSlots: deleteField() }, { merge: true }));
+  const saveUsual = (timeSlots: TimeSlot[]) => attempt(setDoc(doc(db, 'availability', 'settings'), { timeSlots }, { merge: true }));
+
+  const saveDays = async (dateIds: string[], isBlocked: boolean) => {
+    const batch = writeBatch(db);
+    dateIds.forEach((id) => batch.set(dayDoc(id), { isBlocked, ...dateOf(id) }, { merge: true }));
+    const isSaved = await attempt(batch.commit());
+    if (isSaved) toast({ title: isBlocked ? 'Days blocked' : 'Days open again' });
+    return isSaved;
   };
 
   return (
     <>
-      <ScreenTitle title="Calendar">Pick a day to see its jobs or close hours. A dot marks days with jobs.</ScreenTitle>
+      <ScreenTitle title="Calendar" />
+      <div className="mb-4 flex gap-2" role="group" aria-label="Show">
+        <FilterChip isOn={!showUsual} onClick={() => setShowUsual(false)}>Days</FilterChip>
+        <FilterChip isOn={showUsual} onClick={() => setShowUsual(true)}>Usual hours</FilterChip>
+      </div>
+      {isBlocking && <BlockDaysDialog todayId={todayId} jobs={active} onClose={() => setIsBlocking(false)} onSave={saveDays} />}
+      {showUsual ? <UsualHours slots={defaultSlots} onSave={saveUsual} /> : (
       <div className="lg:grid lg:grid-cols-2 lg:gap-8">
         <div className="self-start rounded-xl border bg-background p-3">
           <DayPickerCalendar
@@ -49,6 +78,8 @@ export function CalendarScreen({ todayId, bookings, blockedDays, defaultSlots, o
             onSelect={(picked) => setDateId(dateIdOf(picked))}
             modifiers={{ booked: active.map((b) => dayFromId(b.dateId)) }}
           />
+          <div className="mt-2 text-center text-xs text-muted-foreground">A dot marks days with jobs.</div>
+          <Button variant="outline" className="mt-3 h-12 w-full" onClick={() => setIsBlocking(true)}>Block several days</Button>
         </div>
 
         <div>
@@ -83,10 +114,14 @@ export function CalendarScreen({ todayId, bookings, blockedDays, defaultSlots, o
               <div className="mt-2 text-sm text-muted-foreground">
                 Changes save right away. Closing an hour or a day does not cancel the jobs it already has.
               </div>
+              {day.slots && (
+                <Button variant="outline" className="mt-3 h-12 w-full" onClick={followUsualHours}>Go back to the usual hours</Button>
+              )}
             </>
           )}
         </div>
       </div>
+      )}
     </>
   );
 }

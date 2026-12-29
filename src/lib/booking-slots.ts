@@ -132,24 +132,27 @@ export async function moveBooking(db: Firestore, bookingId: string, dateId: stri
   });
 }
 
-/** Admin: changes a booking's status. Cancelling frees its hour; any other status needs it. */
-export async function setBookingStatus(db: Firestore, bookingId: string, status: string) {
+/**
+ * Admin: changes a booking's status or private note. Cancelling frees its hour; any other status
+ * needs it, and bookings saved before `booked_slots` existed get theirs here.
+ */
+export async function updateBooking(db: Firestore, bookingId: string, change: { status?: string; adminNotes?: string }) {
   const bookingRef = doc(db, 'bookings', bookingId);
 
   await runTransaction(db, async (tx) => {
-    const booking = (await tx.get(bookingRef)).data() as { slotId?: string; bookingDate: Timestamp };
+    const booking = (await tx.get(bookingRef)).data() as { slotId?: string; bookingDate: Timestamp; status: string };
     const slotId = slotIdOfBooking(booking);
     const slotRef = doc(db, 'booked_slots', slotId);
     const slot = await tx.get(slotRef);
     const owned = slot.data()?.bookingId === bookingId;
 
-    if (isCancelled(status)) {
+    if (isCancelled(change.status ?? booking.status)) {
       if (owned) tx.delete(slotRef);
     } else if (!owned) {
       if (slot.exists()) throw new SlotTakenError();
       tx.set(slotRef, { date: slotId.slice(0, 10), bookingId });
     }
-    tx.update(bookingRef, { status, slotId });
+    tx.update(bookingRef, { ...change, slotId });
   });
 }
 
@@ -186,7 +189,7 @@ export async function claimMissingSlots(db: Firestore): Promise<BookingClash[]> 
   const clashes: BookingClash[] = [];
   for (const booking of missing) {
     try {
-      await setBookingStatus(db, booking.id, booking.data().status);
+      await updateBooking(db, booking.id, { status: booking.data().status });
     } catch (error) {
       if (!(error instanceof SlotTakenError)) throw error;
       clashes.push({

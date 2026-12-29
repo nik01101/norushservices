@@ -1,11 +1,12 @@
 import { useRef, type ReactNode } from 'react';
 import { format } from 'date-fns';
-import { Check, ChevronLeft, Clock, MapPin } from 'lucide-react';
+import { Check, ChevronLeft, Clock, MapPin, MessageSquare } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@/components/ui/sheet';
-import { mapHref, type Booking } from '@/lib/admin-bookings';
+import { mapHref, quickTexts, type Booking } from '@/lib/admin-bookings';
 import { moveRows } from '@/lib/moving';
 import { BookingActions, Empty, Loading, StatusPill } from './parts';
+import { PrivateNote } from './PrivateNote';
 
 interface BookingDetailProps {
   open: boolean;
@@ -17,6 +18,9 @@ interface BookingDetailProps {
   onConfirm: (booking: Booking) => void;
   onReschedule: (booking: Booking) => void;
   onCancel: (booking: Booking) => void;
+  onComplete: (booking: Booking) => void;
+  onReopen: (booking: Booking) => void;
+  onSaveNote: (booking: Booking, note: string) => Promise<boolean>;
 }
 
 const Place = ({ label, address, children }: { label: string; address: string; children?: ReactNode }) => (
@@ -31,9 +35,10 @@ const Place = ({ label, address, children }: { label: string; address: string; c
 );
 
 /** Everything about one booking: the whole screen on a phone, a side panel on a computer. */
-export function BookingDetail({ open, booking, now, isBusy, onClose, onConfirm, onReschedule, onCancel }: BookingDetailProps) {
+export function BookingDetail({ open, booking, now, isBusy, onClose, onConfirm, onReschedule, onCancel, onComplete, onReopen, onSaveNote }: BookingDetailProps) {
   const panel = useRef<HTMLDivElement>(null);
   const rows = booking?.move ? moveRows(booking.move) : [];
+  const texts = booking ? quickTexts(booking, now) : [];
   const isPast = !!booking && booking.bookingDate < now;
 
   return (
@@ -60,6 +65,16 @@ export function BookingDetail({ open, booking, now, isBusy, onClose, onConfirm, 
           {booking && (
             <>
               <BookingActions booking={booking} withEmail />
+
+              {texts.length > 0 && (
+                <section aria-label="Ready-made texts" className="flex flex-wrap gap-2">
+                  {texts.map(({ label, href }) => (
+                    <a key={label} href={href} className="inline-flex min-h-11 items-center gap-2 rounded-full border bg-background px-3 text-sm font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                      <MessageSquare className="h-4 w-4" aria-hidden /> {label}
+                    </a>
+                  ))}
+                </section>
+              )}
 
               <section className="rounded-xl border bg-background p-4">
                 <div className="text-lg font-bold">{format(booking.shopDate, "EEE, MMM d, yyyy 'at' h:mm a")}</div>
@@ -88,12 +103,22 @@ export function BookingDetail({ open, booking, now, isBusy, onClose, onConfirm, 
                 <div className="select-text">{booking.customerEmail}</div>
               </section>
 
-              {booking.status !== 'Confirmed' && !isPast && (
-                <Button className="h-12 w-full text-base" disabled={isBusy} onClick={() => onConfirm(booking)}>
-                  <Check aria-hidden /> {booking.status === 'Cancelled' ? 'Confirm again and email customer' : 'Confirm and email customer'}
+              <PrivateNote key={booking.id} booking={booking} onSave={onSaveNote} />
+
+              {isPast && (booking.status === 'Confirmed' || booking.status === 'Pending') && (
+                <Button className="h-12 w-full text-base" disabled={isBusy} onClick={() => onComplete(booking)}>
+                  <Check aria-hidden /> Mark as completed
                 </Button>
               )}
-              {booking.status !== 'Cancelled' && (
+              {booking.status === 'Completed' && (
+                <Button variant="outline" className="h-12 w-full" disabled={isBusy} onClick={() => onReopen(booking)}>Not completed yet</Button>
+              )}
+              {(booking.status === 'Pending' || booking.status === 'Cancelled') && !isPast && (
+                <Button className="h-12 w-full text-base" disabled={isBusy} onClick={() => onConfirm(booking)}>
+                  <Check aria-hidden /> {booking.status === 'Cancelled' ? 'Confirm again' : 'Confirm'}{booking.customerEmail && ' and email customer'}
+                </Button>
+              )}
+              {(booking.status === 'Pending' || booking.status === 'Confirmed') && (
                 <div className="flex gap-2">
                   <Button variant="outline" className="h-12 flex-1" disabled={isBusy} onClick={() => onReschedule(booking)}>
                     <Clock aria-hidden /> Reschedule

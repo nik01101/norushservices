@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { collection, doc, limit, onSnapshot, orderBy, query, Timestamp, where, type DocumentData } from 'firebase/firestore';
+import { format } from 'date-fns';
+import { collection, doc, getDocs, limit, onSnapshot, orderBy, query, Timestamp, where, type DocumentData } from 'firebase/firestore';
 import { db } from '@/firebaseConfig';
 import { dateIdOf, inShopTime, slotDate } from '@/lib/booking-slots';
 import type { MoveDetails } from '@/lib/moving';
@@ -7,7 +8,7 @@ import { asDate, asMove, asText } from '@/lib/saved-data';
 
 /** What the admin panel reads from Firestore. Only an administrator may subscribe to bookings and messages. */
 
-export type BookingStatus = 'Confirmed' | 'Pending' | 'Cancelled';
+export type BookingStatus = 'Confirmed' | 'Pending' | 'Cancelled' | 'Completed';
 
 export interface Booking {
   id: string;
@@ -20,6 +21,8 @@ export interface Booking {
   shopDate: Date;
   dateId: string;
   additionalInfo: string;
+  /** Written by an administrator. Never sent to the customer. */
+  adminNotes: string;
   customerAddress: string;
   move?: MoveDetails;
   status: BookingStatus;
@@ -42,7 +45,7 @@ export interface TimeSlot {
 
 const statusOf = (value: unknown): BookingStatus => {
   const status = asText(value).toLowerCase();
-  return status === 'confirmed' ? 'Confirmed' : status === 'cancelled' ? 'Cancelled' : 'Pending';
+  return (['Confirmed', 'Cancelled', 'Completed'] as const).find((s) => s.toLowerCase() === status) ?? 'Pending';
 };
 
 const toBooking = (id: string, data: DocumentData): Booking => {
@@ -58,6 +61,7 @@ const toBooking = (id: string, data: DocumentData): Booking => {
     shopDate,
     dateId: dateIdOf(shopDate),
     additionalInfo: asText(data.additionalInfo),
+    adminNotes: asText(data.adminNotes),
     customerAddress: asText(data.customerAddress),
     move: asMove(data.move),
     status: statusOf(data.status),
@@ -225,18 +229,64 @@ export function useBlockedDays() {
   return dateIds;
 }
 
+export interface ServiceOption {
+  /** The document's id, saved on the booking */
+  id: string;
+  /** What kind of service it is, such as `local-moving` */
+  serviceId: string;
+  name: string;
+}
+
+export function useServices() {
+  const [services, setServices] = useState<ServiceOption[] | null>(null);
+  const [error, setError] = useState(false);
+  useEffect(() => {
+    getDocs(collection(db, 'services'))
+      .then((snapshot) => setServices(snapshot.docs
+        .map((d) => ({ id: d.id, serviceId: asText(d.data().serviceId), name: asText(d.data().name) }))
+        .sort((a, b) => a.name.localeCompare(b.name))))
+      .catch(failed('services', setError));
+  }, []);
+  return { services, error };
+}
+
 const digits = (phone: string) => phone.replace(/[^\d+]/g, '');
 
 // Customers type these values: only a number or an address may reach the link
 export const callHref = (phone: string) => `tel:${digits(phone)}`;
 export const textHref = (phone: string) => `sms:${digits(phone)}`;
+/** Opens the phone's messages app with the text written. `?&` is what both iPhone and Android accept. */
+const readyText = (phone: string, body: string) => `${textHref(phone)}?&body=${encodeURIComponent(body)}`;
+
+/** Texts that fit where the booking is now. Nothing is sent until the person presses send. */
+export function quickTexts(booking: Booking, now: Date): { label: string; href: string }[] {
+  if (!hasNumber(booking.customerPhone)) return [];
+  const hello = `Hi ${booking.customerName.trim().split(/\s+/)[0]}, this is No Rush.`;
+  const service = booking.serviceName || 'No Rush';
+  const time = format(booking.shopDate, 'h:mm a');
+  const text = (label: string, body: string) => ({ label, href: readyText(booking.customerPhone, `${hello} ${body}`) });
+
+  if (isOver(booking, now)) {
+    return booking.status === 'Completed' || booking.status === 'Confirmed'
+      ? [text('Thank you', 'Thank you for choosing us! If you need anything else, just reply to this text.')]
+      : [];
+  }
+  if (booking.status !== 'Confirmed') return [];
+  return [
+    text('On my way', `I'm on my way to your ${time} ${service} appointment.`),
+    text('Running late', `I'm running a little late for your ${time} appointment. Sorry for the wait, I'll be there as soon as I can.`),
+    text('Reminder', `This is a reminder of your ${service} appointment on ${format(booking.shopDate, "EEEE, MMMM d 'at' h:mm a")}. See you then!`),
+  ];
+}
+
 export const mailHref = (email: string) => `mailto:${encodeURIComponent(email).replace('%40', '@')}`;
 export const mapHref = (address: string) => `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(address)}`;
 export const hasNumber = (phone: string) => /\d{3}/.test(digits(phone));
 
-/** A job stays in view for an hour after it starts, so its address is at hand on the way. */
+/** A job stays in view for an hour after it starts, or until it is marked as completed. */
 const ARRIVING = 60 * 60_000;
-export const isOver = (booking: Booking, now: Date) => booking.bookingDate.getTime() + ARRIVING <= now.getTime();
+export const isOver = (booking: Booking, now: Date) =>
+  booking.status === 'Completed' || booking.bookingDate.getTime() + ARRIVING <= now.getTime();
 
 /** Where the job starts: a move begins at its pickup address. */
 export const firstStop = (booking: Booking) => booking.move?.origin || booking.customerAddress;
@@ -245,8 +295,8 @@ export const firstStop = (booking: Booking) => booking.move?.origin || booking.c
 export function matchesSearch(booking: Booking, search: string) {
   const text = search.trim().toLowerCase();
   if (!text) return true;
-  const { customerName, customerEmail, customerAddress, serviceName, move } = booking;
-  const fields = [customerName, customerEmail, customerAddress, serviceName, move?.origin, move?.destination];
+  const { customerName, customerEmail, customerAddress, serviceName, move, adminNotes } = booking;
+  const fields = [customerName, customerEmail, customerAddress, serviceName, move?.origin, move?.destination, adminNotes];
   if (fields.some((field) => field?.toLowerCase().includes(text))) return true;
   const number = text.replace(/\D/g, '');
   return /^[\d\s()+.-]+$/.test(text) && number.length >= 3 && booking.customerPhone.replace(/\D/g, '').includes(number);
