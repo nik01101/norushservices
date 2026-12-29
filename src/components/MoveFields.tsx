@@ -22,7 +22,7 @@ export interface MoveUnits {
 }
 
 /** The phone's own picker, dressed like the other inputs. */
-function NativeSelect({ options, ...props }: ComponentProps<'select'> & { options: string[] }) {
+export function NativeSelect({ options, ...props }: ComponentProps<'select'> & { options: (string | { value: string; label: string })[] }) {
   return (
     <div className="relative">
       <select
@@ -30,9 +30,10 @@ function NativeSelect({ options, ...props }: ComponentProps<'select'> & { option
         className="h-10 w-full appearance-none rounded-md border border-input bg-background px-3 pr-9 text-base ring-offset-background invalid:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 md:text-sm"
       >
         <option value="" disabled>Select</option>
-        {options.map((option) => (
-          <option key={option} value={option}>{option}</option>
-        ))}
+        {options.map((option) => {
+          const { value, label } = typeof option === 'string' ? { value: option, label: option } : option;
+          return <option key={value} value={value}>{label}</option>;
+        })}
       </select>
       <ChevronDown aria-hidden className="pointer-events-none absolute right-3 top-3 h-4 w-4 opacity-50" />
     </div>

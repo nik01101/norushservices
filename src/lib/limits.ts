@@ -11,6 +11,8 @@ export const LIMITS = {
   unit: 20,
   additionalInfo: 2000,
   message: 5000,
+  /** Only administrators write these, so the rules don't check them. */
+  adminNotes: 2000,
 } as const;
 
 /** How far ahead customers can book. The rules allow one day more, for time zones. */

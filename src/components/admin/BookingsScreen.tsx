@@ -4,7 +4,7 @@ import { Search } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { isOver, matchesSearch, usePastBookings, type Booking } from '@/lib/admin-bookings';
-import { BookingRow, Empty, FilterChip, LoadError, Loading, ScreenTitle, SectionTitle } from './parts';
+import { AddButton, BookingRow, Empty, FilterChip, LoadError, Loading, ScreenTitle, SectionTitle } from './parts';
 
 const FILTERS = ['Upcoming', 'Pending', 'Past', 'Cancelled'] as const;
 type Filter = (typeof FILTERS)[number];
@@ -25,9 +25,10 @@ interface BookingsScreenProps {
   todayId: string;
   upcoming: Booking[] | null;
   onOpen: (id: string) => void;
+  onAdd: () => void;
 }
 
-export function BookingsScreen({ now, todayId, upcoming, onOpen }: BookingsScreenProps) {
+export function BookingsScreen({ now, todayId, upcoming, onOpen, onAdd }: BookingsScreenProps) {
   const [filter, setFilter] = useState<Filter>('Upcoming');
   const [search, setSearch] = useState('');
   const [pages, setPages] = useState(1);
@@ -57,7 +58,7 @@ export function BookingsScreen({ now, todayId, upcoming, onOpen }: BookingsScree
 
   return (
     <>
-      <ScreenTitle title="Bookings" />
+      <ScreenTitle title="Bookings" action={<AddButton onClick={onAdd} />} />
       <div className="relative">
         <Search className="pointer-events-none absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-muted-foreground" aria-hidden />
         <Input

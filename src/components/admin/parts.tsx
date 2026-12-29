@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { format } from 'date-fns';
-import { Loader2, Mail, MessageSquare, Navigation, Phone } from 'lucide-react';
+import { Loader2, Mail, MessageSquare, Navigation, Phone, Plus } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { callHref, firstStop, hasNumber, mailHref, mapHref, textHref, type Booking, type BookingStatus } from '@/lib/admin-bookings';
 import { cn } from '@/lib/utils';
@@ -8,6 +8,7 @@ import { cn } from '@/lib/utils';
 export const STATUS_COLOURS: Record<BookingStatus, string> = {
   Confirmed: 'bg-primary text-white',
   Pending: 'bg-accent text-[#402D29]',
+  Completed: 'bg-secondary text-secondary-foreground',
   Cancelled: 'bg-muted text-foreground line-through',
 };
 
@@ -15,14 +16,21 @@ export function StatusPill({ status }: { status: BookingStatus }) {
   return <span className={cn('whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-bold', STATUS_COLOURS[status])}>{status}</span>;
 }
 
-export function ScreenTitle({ title, children }: { title: string; children?: ReactNode }) {
+export function ScreenTitle({ title, action, children }: { title: string; action?: ReactNode; children?: ReactNode }) {
   return (
-    <header className="mb-4">
-      <h1 className="text-xl md:text-2xl">{title}</h1>
-      {children && <div className="mt-1 text-sm text-muted-foreground">{children}</div>}
+    <header className="mb-4 flex items-center justify-between gap-3">
+      <div className="min-w-0">
+        <h1 className="text-xl md:text-2xl">{title}</h1>
+        {children && <div className="mt-1 text-sm text-muted-foreground">{children}</div>}
+      </div>
+      {action}
     </header>
   );
 }
+
+export const AddButton = ({ onClick }: { onClick: () => void }) => (
+  <Button className="h-12 shrink-0 rounded-full px-4" onClick={onClick}><Plus aria-hidden /> New booking</Button>
+);
 
 export const SectionTitle = ({ children }: { children: ReactNode }) => (
   <h2 className="mb-2 mt-6 font-body text-sm font-bold">{children}</h2>
