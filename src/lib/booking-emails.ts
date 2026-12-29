@@ -29,7 +29,7 @@ async function emailDataOf(booking: DocumentData) {
     : undefined;
   const date = inShopTime(booking.bookingDate.toDate());
   const move = booking.move
-    ? (Object.fromEntries(Object.keys(EMPTY_MOVE).map((key) => [key, text(booking.move[key])])) as unknown as MoveDetails)
+    ? (Object.fromEntries(Object.keys(EMPTY_MOVE).map((key) => [key, text(booking.move[key], 300)])) as unknown as MoveDetails)
     : undefined;
 
   return {

@@ -2,7 +2,7 @@
 
 import type { ComponentProps } from 'react';
 import { ChevronDown } from 'lucide-react';
-import { AddressAutocompleteInput } from '@/components/ui/AddressAutocompleteInput';
+import { AddressAutocompleteInput, UnitInput } from '@/components/ui/AddressAutocompleteInput';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { HOME_SIZES, type MoveDetails } from '@/lib/moving';
@@ -11,6 +11,14 @@ interface MoveFieldsProps {
   move: MoveDetails;
   onChange: (change: Partial<MoveDetails>) => void;
   apiKey: string | null;
+  units: MoveUnits;
+  onUnitsChange: (change: Partial<MoveUnits>) => void;
+}
+
+/** Apartment numbers, kept apart from the addresses until the booking is saved. */
+export interface MoveUnits {
+  origin: string;
+  destination: string;
 }
 
 /** The phone's own picker, dressed like the other inputs. */
@@ -37,7 +45,7 @@ const ENDS = [
 ] as const;
 
 /** What a move needs instead of a single address: both ends, how to get up there, and how much there is. */
-export function MoveFields({ move, onChange, apiKey }: MoveFieldsProps) {
+export function MoveFields({ move, onChange, apiKey, units, onUnitsChange }: MoveFieldsProps) {
   return (
     <>
       {ENDS.map((end) => (
@@ -50,8 +58,14 @@ export function MoveFields({ move, onChange, apiKey }: MoveFieldsProps) {
               initialValue={move[end.address]}
               onAddressSelect={(address) => onChange({ [end.address]: address })}
               apiKey={apiKey}
+              newYorkOnly
             />
           </div>
+          <UnitInput
+            id={`${end.address}-unit`}
+            value={units[end.address]}
+            onChange={(unit) => onUnitsChange({ [end.address]: unit })}
+          />
           <div className="grid grid-cols-2 gap-4">
             <div className="space-y-2">
               <Label htmlFor={end.floor}>Floor</Label>

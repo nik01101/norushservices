@@ -4,7 +4,9 @@ import * as React from "react"
 import AutoScroll from "embla-carousel-auto-scroll"
 import { Card, CardContent, CardHeader, CardTitle, CardFooter } from "@/components/ui/card"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
-import { Star } from "lucide-react"
+import { Pause, Play, Star } from "lucide-react"
+import { Button } from "@/components/ui/button"
+import { prefersReducedMotion } from "@/lib/use-spring"
 import { Badge } from '@/components/ui/badge';
 
 import {
@@ -13,10 +15,12 @@ import {
   CarouselItem,
 } from "@/components/ui/carousel"
 
-export function TestimonialCarousel() {
+function AssemblyAndMovingReviews({ playing }: { playing: boolean }) {
   const plugin = React.useRef(
     AutoScroll({
       playOnInit: true,
+      speed: 1,
+      stopOnMouseEnter: true,
       stopOnInteraction: false
     })
   )
@@ -179,7 +183,7 @@ export function TestimonialCarousel() {
 return (
     <div id="testcarousel" className="relative">
       <Carousel
-        plugins={[plugin.current]}
+        plugins={playing ? [plugin.current] : []}
         opts={{
           align: "start",
           loop: true, 
@@ -226,10 +230,12 @@ return (
   );
 }
 
-export function TestimonialCarousel2() {
+function MountingAndRemovalReviews({ playing }: { playing: boolean }) {
   const plugin = React.useRef(
     AutoScroll({
       playOnInit: true,
+      speed: 1,
+      stopOnMouseEnter: true,
       stopOnInteraction: false,
       direction: "backward"
     })
@@ -321,7 +327,7 @@ export function TestimonialCarousel2() {
   return (
     <div id="testcarousel" className="relative">
       <Carousel
-        plugins={[plugin.current]}
+        plugins={playing ? [plugin.current] : []}
         opts={{
           align: "start",
           loop: true, 
@@ -366,4 +372,25 @@ export function TestimonialCarousel2() {
       </Carousel>
     </div>
   );
+}
+
+/** Both rows of reviews, with one button to stop them. They start still for visitors who asked for less motion. */
+export function Testimonials() {
+  const [playing, setPlaying] = React.useState(true)
+  React.useEffect(() => {
+    if (prefersReducedMotion()) setPlaying(false)
+  }, [])
+
+  return (
+    <div>
+      <AssemblyAndMovingReviews playing={playing} />
+      <MountingAndRemovalReviews playing={playing} />
+      <div className="mt-4 flex justify-center">
+        <Button type="button" variant="outline" className="h-11" onClick={() => setPlaying(!playing)}>
+          {playing ? <Pause aria-hidden /> : <Play aria-hidden />}
+          {playing ? "Pause reviews" : "Play reviews"}
+        </Button>
+      </div>
+    </div>
+  )
 }

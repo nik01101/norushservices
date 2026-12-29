@@ -4,6 +4,7 @@ import { ArrowLeft } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { BookingForm } from '@/components/BookingForm';
+import { PRICE_NOTES } from '@/lib/pricing';
 import type { Service } from '@/lib/types';
 import { getGoogleMapsApiKey } from '@/lib/server-utils';
 import { db } from '@/firebaseConfig';
@@ -95,6 +96,8 @@ export default async function BookingPage({ params }: { params: Promise<{ servic
           <CardHeader className="text-center bg-muted p-6">
             <CardTitle className="text-3xl font-bold font-headline">{service.name}</CardTitle>
             <CardDescription className="text-lg">{service.description}</CardDescription>
+            <p className="pt-2 font-bold">{service.price ? service.price.replace(/^\$\$/, '$') : 'Fixed Rate'}</p>
+            {PRICE_NOTES[service.serviceId] && <p className="text-sm">{PRICE_NOTES[service.serviceId]}</p>}
           </CardHeader>
           <CardContent className="px-4 py-8 sm:p-8">
             <BookingForm 

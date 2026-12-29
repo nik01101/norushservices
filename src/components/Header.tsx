@@ -3,11 +3,12 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useState } from 'react';
-import { Menu, LogIn } from 'lucide-react';
+import { Menu, MessageSquare, Phone } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Sheet, SheetContent, SheetTrigger } from '@/components/ui/sheet';
 import { NavPill } from '@/components/tuls/NavPill';
 import { cn } from '@/lib/utils';
+import { CALL_HREF, PHONE, TEXT_HREF } from '@/lib/contact';
 import Image from 'next/image';
 import logo from '../img/icon_3.png';
 
@@ -31,23 +32,32 @@ export function Header() {
           <div>
             <span className="leading-none">No Rush</span>
             <p className="text-xs font-normal text-muted-foreground -mt-1 leading-tight">
-              Servicing New York City
+              NYC &amp; NJ
             </p>
           </div>
         </Link>
         <NavPill items={navItems} activeHref={pathname} className="hidden md:flex" />
         <div className="hidden md:flex items-center gap-4">
-          <Link href="/admin/login">
-            <Button variant="outline" size="sm">
-              <LogIn className="mr-2 h-4 w-4" />
-              Admin Login
-            </Button>
-          </Link>
+          <a href={CALL_HREF} className="hidden items-center gap-2 whitespace-nowrap text-sm font-medium hover:underline lg:flex">
+            <Phone className="h-4 w-4" aria-hidden />
+            {PHONE}
+          </a>
+          <Button asChild>
+            <Link href="/services">Book Now</Link>
+          </Button>
         </div>
-        <div className="md:hidden">
+        <div className="flex items-center gap-2 md:hidden">
+          <Button asChild variant="outline" size="icon" className="hidden h-11 w-11 min-[360px]:inline-flex">
+            <a href={CALL_HREF} aria-label={`Call No Rush, ${PHONE}`}>
+              <Phone className="h-5 w-5" />
+            </a>
+          </Button>
+          <Button asChild className="h-11 px-3">
+            <Link href="/services">Book Now</Link>
+          </Button>
           <Sheet open={isMenuOpen} onOpenChange={setIsMenuOpen}>
             <SheetTrigger asChild>
-              <Button variant="outline" size="icon">
+              <Button variant="outline" size="icon" className="h-11 w-11">
                 <Menu className="h-6 w-6" />
                 <span className="sr-only">Open menu</span>
               </Button>
@@ -59,7 +69,7 @@ export function Header() {
                   <div>
                     <span className="leading-none">No Rush</span>
                     <p className="text-xs font-normal text-muted-foreground -mt-1 leading-tight">
-                      Servicing New York City
+                      NYC &amp; NJ
                     </p>
                   </div>
                 </Link>
@@ -78,13 +88,13 @@ export function Header() {
                     </Link>
                   ))}
                 </nav>
-                <div className="mt-4">
-                   <Link href="/admin/login" onClick={() => setIsMenuOpen(false)}>
-                      <Button variant="outline" className="w-full">
-                        <LogIn className="mr-2 h-4 w-4" />
-                        Admin Login
-                      </Button>
-                    </Link>
+                <div className="mt-4 grid gap-3">
+                  <Button asChild variant="outline" className="h-11">
+                    <a href={CALL_HREF}><Phone /> Call {PHONE}</a>
+                  </Button>
+                  <Button asChild variant="outline" className="h-11">
+                    <a href={TEXT_HREF}><MessageSquare /> Text us</a>
+                  </Button>
                 </div>
               </div>
             </SheetContent>

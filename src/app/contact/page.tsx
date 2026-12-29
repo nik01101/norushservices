@@ -2,12 +2,19 @@
 import type { Metadata } from 'next';
 import { ContactForm } from '@/components/ContactForm';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
-import { Mail, Phone } from 'lucide-react';
+import { Mail, MessageSquare, Phone } from 'lucide-react';
+import { CALL_HREF, EMAIL, PHONE, TEXT_HREF } from '@/lib/contact';
 
 export const metadata: Metadata = {
   title: 'Contact Us',
   description: 'Get in touch with No Rush. Call (929) 637-2276 or send an inquiry for furniture assembly, mounting, and moving in NYC.',
 };
+
+const CONTACT_WAYS = [
+  { title: 'Call Us', detail: PHONE, href: CALL_HREF, icon: Phone },
+  { title: 'Text Us', detail: PHONE, href: TEXT_HREF, icon: MessageSquare },
+  { title: 'Email Us', detail: EMAIL, href: `mailto:${EMAIL}`, icon: Mail },
+];
 
 export default function ContactPage() {
   return (
@@ -21,24 +28,19 @@ export default function ContactPage() {
                 </p>
             </div>
             <div className="space-y-4">
-                <Card>
-                    <CardHeader className="flex flex-row items-center gap-4">
-                        <Phone className="h-8 w-8 text-primary" />
-                        <div>
-                            <CardTitle>Call Us</CardTitle>
-                            <CardDescription>(929) 637-2276</CardDescription>
-                        </div>
-                    </CardHeader>
-                </Card>
-                <Card>
-                    <CardHeader className="flex flex-row items-center gap-4">
-                        <Mail className="h-8 w-8 text-primary" />
-                        <div>
-                            <CardTitle>Email Us</CardTitle>
-                            <CardDescription>norushnyc@gmail.com</CardDescription>
-                        </div>
-                    </CardHeader>
-                </Card>
+                {CONTACT_WAYS.map(({ title, detail, href, icon: Icon }) => (
+                    <a key={title} href={href} className="block rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2">
+                        <Card className="transition-colors hover:border-primary">
+                            <CardHeader className="flex flex-row items-center gap-4">
+                                <Icon className="h-8 w-8 text-primary" aria-hidden />
+                                <div>
+                                    <CardTitle>{title}</CardTitle>
+                                    <CardDescription>{detail}</CardDescription>
+                                </div>
+                            </CardHeader>
+                        </Card>
+                    </a>
+                ))}
             </div>
         </div>
         <Card className="p-2">

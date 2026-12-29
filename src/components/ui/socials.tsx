@@ -85,7 +85,7 @@ const SocialCard: React.FC<SocialCardProps> = ({ platform, handle, icon: Icon, l
         <div className="ml-4" style={{ transform: 'translateZ(10px)' }}>
           <div className='flex items-center gap-2'>
             <Icon className='h-5 w-5 text-secondary-foreground' />
-            <h3 className='font-bold text-lg uppercase'>{platform}</h3>
+            <h3 className='font-bold text-lg uppercase text-secondary-foreground'>{platform}</h3>
           </div>
           <p className='text-md text-accent'>{handle}</p>
         </div>

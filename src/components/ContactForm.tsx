@@ -8,6 +8,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { LIMITS } from '@/lib/limits';
+import { emailContactMessage } from '@/lib/contact-emails';
 import { db } from '@/firebaseConfig';
 import { collection, addDoc, serverTimestamp } from 'firebase/firestore';
 
@@ -35,13 +36,18 @@ export function ContactForm() {
         try {
             const messagesCollectionRef = collection(db, 'contact_messages');
 
-            await addDoc(messagesCollectionRef, {
+            const saved = await addDoc(messagesCollectionRef, {
                 name: name,
                 email: email,
                 phone: phone,
                 message: message,
                 status: 'unread', 
                 createdAt: serverTimestamp(), 
+            });
+
+            // the message is already saved: a failed alert must not look like a failed message
+            emailContactMessage(saved.id).catch((emailErr) => {
+                console.warn('[EMAIL WARNING] Failed to send contact message alert:', emailErr);
             });
 
             toast({
