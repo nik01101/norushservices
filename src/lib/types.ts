@@ -4,7 +4,7 @@ export interface Service {
   serviceId: string;
   name: string;
   description: string;
-  price: number;
+  price: string;
 }
 
 export interface AvailabilitySettings {

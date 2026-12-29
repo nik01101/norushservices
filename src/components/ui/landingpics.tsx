@@ -1,75 +1,32 @@
-"use client"
-
-import {useRef}  from "react"
-import Autoplay from "embla-carousel-autoplay"
 import Image from 'next/image';
+import { Carousel } from '@/components/tuls/Carousel';
 import furnitureImage from '../../img/landing/3.png';
 import mountingImage from '../../img/landing/2.png';
 import trashImage from '../../img/landing/trashremoval.png';
 import movingImage from '../../img/landing/mount2.png';
 
-import {
-    Carousel,
-    CarouselContent,
-    CarouselItem,
-  } from "@/components/ui/carousel"
+const slides = [
+  { src: furnitureImage, alt: 'Expert furniture assembly service by No Rush in New York City' },
+  { src: mountingImage, alt: 'Professional TV and wall mounting service in NYC' },
+  { src: trashImage, alt: 'Prompt furniture and trash removal service' },
+  { src: movingImage, alt: 'Local residential and office moving service in New York' },
+];
 
-
-  export function LandingCarousel() {
-    const plugin = useRef(
-      Autoplay({
-        delay:2000,
-        playOnInit: true,
-        stopOnInteraction: false
-      })
-    )
-
-
-    return (
-        <div>
-              <Carousel
-              plugins={[plugin.current]}
-              >
-                <CarouselContent className="gap-4">
-                <CarouselItem>
-                    <Image
-                      src={furnitureImage}
-                      alt="Expert furniture assembly service by No Rush in New York City"
-                      className="rounded-3xl mx-auto"
-                      quality={90}
-                      priority
-                      sizes="(max-width: 768px) 100vw, 50vw"
-                    />
-                </CarouselItem>
-                <CarouselItem>
-                    <Image
-                      src={mountingImage}
-                      alt="Professional TV and wall mounting service in NYC"
-                      className="rounded-3xl mx-auto"
-                      quality={90}
-                      sizes="(max-width: 768px) 100vw, 50vw"
-                    />
-                </CarouselItem>
-                <CarouselItem>
-                    <Image
-                      src={trashImage}
-                      alt="Prompt furniture and trash removal service"
-                      className="rounded-3xl mx-auto"
-                      quality={90}
-                      sizes="(max-width: 768px) 100vw, 50vw"
-                    />
-                </CarouselItem>
-                <CarouselItem>
-                    <Image
-                      src={movingImage}
-                      alt="Local residential and office moving service in New York"
-                      className="rounded-3xl mx-auto"
-                      quality={90}
-                      sizes="(max-width: 768px) 100vw, 50vw"
-                    />
-                </CarouselItem>
-                </CarouselContent>
-              </Carousel>
-            </div>
-    )
+export function LandingCarousel() {
+  return (
+    <Carousel label="Recent No Rush jobs" className="aspect-[4/5] w-full max-w-xl rounded-3xl">
+      {slides.map((slide, i) => (
+        <Image
+          key={slide.alt}
+          src={slide.src}
+          alt={slide.alt}
+          fill
+          className="object-cover"
+          priority={i === 0}
+          placeholder="blur"
+          sizes="(max-width: 640px) 100vw, 576px"
+        />
+      ))}
+    </Carousel>
+  );
 }

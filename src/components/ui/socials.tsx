@@ -94,6 +94,10 @@ const SocialCard: React.FC<SocialCardProps> = ({ platform, handle, icon: Icon, l
   );
 };
 
+// Full address of the No Rush Facebook page, e.g. 'https://www.facebook.com/your-page'.
+// While it is empty, the Facebook card is not shown.
+const FACEBOOK_URL: string = '';
+
 export function SocialMedia() {
     const socialCardsData = [
         {
@@ -110,11 +114,11 @@ export function SocialMedia() {
             platform: 'Facebook',
             handle: '@norushnyc',
             icon: Facebook,
-            link: 'https://www.facebook.com/',
+            link: FACEBOOK_URL,
             alt: 'Facebook',
             className: 'lg:row-start-1 lg:col-start-2'
         },
-    ];
+    ].filter((card) => card.link);
 
     return (
         <div className="w-full py-12 md:py-24 lg:py-32 flex flex-col items-center justify-center bg-[--background] relative overflow-hidden">
@@ -125,7 +129,7 @@ export function SocialMedia() {
                 </p>
             </div>
 
-            <div className="relative z-10 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-2 gap-6 px-4 w-full max-w-6xl">
+            <div className={cn("relative z-10 grid grid-cols-1 gap-6 px-4 w-full", socialCardsData.length > 1 ? "sm:grid-cols-2 max-w-6xl" : "max-w-xl")}>
                 {socialCardsData.map((card) => (
                     <SocialCard key={card.id} {...card} />
                 ))}

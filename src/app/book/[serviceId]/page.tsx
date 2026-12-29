@@ -7,7 +7,7 @@ import { BookingForm } from '@/components/BookingForm';
 import type { Service } from '@/lib/types';
 import { getGoogleMapsApiKey } from '@/lib/server-utils';
 import { db } from '@/firebaseConfig';
-import { collection, query, where, getDocs, doc, getDoc, limit, Timestamp } from 'firebase/firestore';
+import { collection, query, where, getDocs, doc, getDoc, limit } from 'firebase/firestore';
 
 async function getServiceByServiceId(serviceId: string): Promise<Service> {
   const servicesCollectionRef = collection(db, 'services');
@@ -39,8 +39,11 @@ async function getAvailability() {
   const q = query(dailyAvailabilityRef, where('isBlocked', '==', true));
   const querySnapshot = await getDocs(q);
   
-  const globallyDisabledDates = (settingsData.disabledDates || []).map((dateStr: string) => new Date(dateStr));
-  const dailyBlockedDates = querySnapshot.docs.map(doc => (doc.data().date as Timestamp).toDate());
+  // Days travel as yyyy-MM-dd text: a Date would shift by a day between time zones
+  const globallyDisabledDates = (settingsData.disabledDates || [])
+    .map((dateStr: string) => dateStr.slice(0, 10))
+    .filter((dateId: string) => /^\d{4}-\d{2}-\d{2}$/.test(dateId));
+  const dailyBlockedDates = querySnapshot.docs.map(doc => doc.id);
   const allDisabledDates = [...globallyDisabledDates, ...dailyBlockedDates];
   
   return {
@@ -66,10 +69,6 @@ export async function generateMetadata({ params }: { params: Promise<{ serviceId
 
 export default async function BookingPage({ params }: { params: Promise<{ serviceId: string }> }) {
   const { serviceId } = await params;
-  console.log(
-    "[SERVER LOG] Checking Google Maps API Key:", 
-    process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY
-  );
   const [service, availability, googleMapsApiKey] = await Promise.all([
     getServiceByServiceId(serviceId),
     getAvailability(),
@@ -97,7 +96,7 @@ export default async function BookingPage({ params }: { params: Promise<{ servic
             <CardTitle className="text-3xl font-bold font-headline">{service.name}</CardTitle>
             <CardDescription className="text-lg">{service.description}</CardDescription>
           </CardHeader>
-          <CardContent className="p-8">
+          <CardContent className="px-4 py-8 sm:p-8">
             <BookingForm 
               service={service} 
               defaultTimeSlots={availability.defaultTimeSlots} 

@@ -19,7 +19,9 @@ import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
 import { db, auth } from '@/firebaseConfig';
 import { onAuthStateChanged, signOut, type User } from 'firebase/auth';
 import { collection, query, orderBy, onSnapshot, doc, updateDoc, Timestamp, setDoc, getDocs, getDoc, where, limit, startAfter, endBefore, limitToLast } from 'firebase/firestore';
-import { sendBookingStatusConfirmationEmail, sendBookingCancellationEmail } from '@/lib/email';
+import { claimMissingSlots, dateIdOf, dayFromId, inShopTime, moveBooking, setBookingStatus, slotKey, SlotTakenError, type BookingClash } from '@/lib/booking-slots';
+import { moveRows, type MoveDetails } from '@/lib/moving';
+import { emailBookingStatus } from '@/lib/booking-emails';
 
 interface ContactMessage {
   id: string;
@@ -39,6 +41,7 @@ interface Booking {
   bookingDate: Date;
   additionalInfo?: string;
   customerAddress: string; 
+  move?: MoveDetails;
   status: 'Confirmed' | 'Pending' | 'Cancelled';
 }
 interface TimeSlot {
@@ -51,15 +54,24 @@ export default function AdminDashboard() {
   const { toast } = useToast();
   const [currentUser, setCurrentUser] = useState<User | null>(null);
   const [isAuthChecking, setIsAuthChecking] = useState(true);
+  const [accessProblem, setAccessProblem] = useState<'not-admin' | 'error' | null>(null);
 
   useEffect(() => {
-    const unsubscribeAuth = onAuthStateChanged(auth, (user) => {
+    const unsubscribeAuth = onAuthStateChanged(auth, async (user) => {
       if (!user) {
         router.replace('/admin/login');
-      } else {
-        setCurrentUser(user);
-        setIsAuthChecking(false);
+        return;
       }
+      setCurrentUser(user);
+      // firestore.rules only gives data to users listed in /admins
+      try {
+        const adminDoc = await getDoc(doc(db, 'admins', user.uid));
+        setAccessProblem(adminDoc.exists() ? null : 'not-admin');
+      } catch (err) {
+        console.error("Admin check error:", err);
+        setAccessProblem('error');
+      }
+      setIsAuthChecking(false);
     });
     return () => unsubscribeAuth();
   }, [router]);
@@ -85,6 +97,8 @@ export default function AdminDashboard() {
   const [isDayBlocked, setIsDayBlocked] = useState(false);
   const [dateForEditing, setDateForEditing] = useState<Date | undefined>();
   const [fullyBlockedDates, setFullyBlockedDates] = useState<Date[]>([]);
+  const [bookedKeysForDay, setBookedKeysForDay] = useState<Set<string>>(new Set()); // hours with a booking on the day being edited
+  const [clashes, setClashes] = useState<BookingClash[]>([]); // old bookings that share an hour with another one
 
 
   const [bookings, setBookings] = useState<Booking[]>([]);
@@ -214,11 +228,15 @@ export default function AdminDashboard() {
   
     const dateId = format(date, 'yyyy-MM-dd');
     const dayDocRef = doc(db, 'daily_availability', dateId);
-    const docSnap = await getDoc(dayDocRef);
+    const [docSnap, bookedSnap] = await Promise.all([
+      getDoc(dayDocRef),
+      getDocs(query(collection(db, 'booked_slots'), where('date', '==', dateId))),
+    ]);
+    setBookedKeysForDay(new Set(bookedSnap.docs.map(d => d.id.split('_')[1])));
   
     if (docSnap.exists()) {
       const data = docSnap.data();
-      setTimeSlotsForDay(data.timeSlots);
+      setTimeSlotsForDay(data.timeSlots || defaultTimeSlots);
       setIsDayBlocked(data.isBlocked || false); 
     } else {
       setTimeSlotsForDay(defaultTimeSlots);
@@ -226,6 +244,14 @@ export default function AdminDashboard() {
     }
     setIsLoadingSlots(false);
   };
+
+  // Bookings saved before hours were protected get theirs the first time the panel opens
+  useEffect(() => {
+    if (isAuthChecking || accessProblem) return;
+    claimMissingSlots(db)
+      .then(setClashes)
+      .catch((err) => console.error('Error protecting the hours of existing bookings:', err));
+  }, [isAuthChecking, accessProblem]);
 
   const handleToggleTimeSlotInModal = (time: string) => {
     const updatedSlots = timeSlotsForDay.map(slot =>
@@ -260,7 +286,7 @@ export default function AdminDashboard() {
   
     const unsubscribe = onSnapshot(q, (querySnapshot) => {
       const blockedDates = querySnapshot.docs.map(doc => 
-        (doc.data().date as Timestamp).toDate()
+        dayFromId(doc.id)
       );
       setFullyBlockedDates(blockedDates);
     });
@@ -271,20 +297,26 @@ export default function AdminDashboard() {
   useEffect(() => {
     if (!newDate) return;
   
+    let ignore = false;
     const fetchAvailabilityForReschedule = async () => {
       const dateId = format(newDate, 'yyyy-MM-dd');
-      const dayDocRef = doc(db, 'daily_availability', dateId);
-      const docSnap = await getDoc(dayDocRef);
-      
-      if (docSnap.exists()) {
-        setTimeSlotsForReschedule(docSnap.data().timeSlots);
-      } else {
-        setTimeSlotsForReschedule(defaultTimeSlots);
-      }
+      const [docSnap, bookedSnap] = await Promise.all([
+        getDoc(doc(db, 'daily_availability', dateId)),
+        getDocs(query(collection(db, 'booked_slots'), where('date', '==', dateId))),
+      ]);
+      if (ignore) return;
+
+      const day = docSnap.data();
+      const slots: TimeSlot[] = day?.isBlocked ? [] : day?.timeSlots || defaultTimeSlots;
+      const taken = new Set(
+        bookedSnap.docs.filter(d => d.data().bookingId !== reschedulingBooking?.id).map(d => d.id.split('_')[1])
+      );
+      setTimeSlotsForReschedule(slots.map(slot => ({ ...slot, available: slot.available && !taken.has(slotKey(slot.time)) })));
     };
   
     fetchAvailabilityForReschedule();
-  }, [newDate, defaultTimeSlots]);
+    return () => { ignore = true; };
+  }, [newDate, defaultTimeSlots, reschedulingBooking]);
 
   useEffect(() => {
     const messagesQuery = query(collection(db, 'contact_messages'), orderBy('createdAt', 'desc'));
@@ -314,52 +346,35 @@ const handleMarkAsRead = async (messageId: string) => {
 
 
 const handleUpdateStatus = async (booking: Booking, status: 'Confirmed' | 'Pending' | 'Cancelled') => {
-  const bookingDocRef = doc(db, 'bookings', booking.id); 
-
   try {
-    await updateDoc(bookingDocRef, { status });
+    await setBookingStatus(db, booking.id, status);
     toast({ title: 'Success!', description: `Booking status updated to ${status}.` });
 
     // Send customer email when booking is confirmed or cancelled
-    const date = booking.bookingDate instanceof Date 
-      ? booking.bookingDate 
-      : (booking.bookingDate as Timestamp).toDate();
-    
-    if (status === 'Confirmed') {
-      sendBookingStatusConfirmationEmail({
-        customerName: booking.customerName,
-        customerEmail: booking.customerEmail,
-        serviceName: booking.serviceName,
-        formattedDate: format(date, 'EEEE, MMMM d, yyyy'),
-        formattedTime: format(date, 'hh:mm a'),
-        customerAddress: booking.customerAddress,
-        additionalInfo: booking.additionalInfo,
-      }).catch((err) => console.warn('[EMAIL WARNING] Failed to send confirmation email:', err));
-    }
-
-    if (status === 'Cancelled') {
-      sendBookingCancellationEmail({
-        customerName: booking.customerName,
-        customerEmail: booking.customerEmail,
-        serviceName: booking.serviceName,
-        formattedDate: format(date, 'EEEE, MMMM d, yyyy'),
-        formattedTime: format(date, 'hh:mm a'),
-        customerAddress: booking.customerAddress,
-        additionalInfo: booking.additionalInfo,
-      }).catch((err) => console.warn('[EMAIL WARNING] Failed to send cancellation email:', err));
+    if (status !== 'Pending') {
+      currentUser
+        ?.getIdToken()
+        .then((idToken) => emailBookingStatus(booking.id, idToken))
+        .catch((err) => console.warn('[EMAIL WARNING] Failed to send status email:', err));
     }
 
   } catch (error) {
     console.error("Error updating status or sending email:", error);
-    toast({ title: 'Error', description: 'Failed to update booking status.', variant: 'destructive' });
+    toast({
+      title: 'Error',
+      description: error instanceof SlotTakenError
+        ? 'Another booking already has this time. Reschedule this one first.'
+        : 'Failed to update booking status.',
+      variant: 'destructive',
+    });
   }
 };
 
   const openRescheduleDialog = (booking: Booking) => {
     setReschedulingBooking(booking);
-    setNewDate(new Date(booking.bookingDate));
-    const timeString = format(booking.bookingDate, 'hh:mm a');
-    setNewTime(timeString);
+    const current = inShopTime(booking.bookingDate);
+    setNewDate(current);
+    setNewTime(format(current, 'h:mm a'));
   };
 
   const closeRescheduleDialog = () => {
@@ -371,22 +386,25 @@ const handleUpdateStatus = async (booking: Booking, status: 'Confirmed' | 'Pendi
   const handleReschedule = async () => {
     if (!reschedulingBooking || !newDate || !newTime) return;
 
-    const bookingDocRef = doc(db, 'bookings', reschedulingBooking.id);
-    const combinedDateTime = new Date(newDate);
-    const [time, period] = newTime.split(' ');
-    let [hours, minutes] = time.split(':').map(Number);
-    if (period.toUpperCase() === 'PM' && hours < 12) hours += 12;
-    if (period.toUpperCase() === 'AM' && hours === 12) hours = 0;
-    combinedDateTime.setHours(hours, minutes, 0, 0);
-
     try {
-      await updateDoc(bookingDocRef, { bookingDate: Timestamp.fromDate(combinedDateTime) });
+      await moveBooking(db, reschedulingBooking.id, dateIdOf(newDate), newTime);
+      setClashes(prev => prev.filter(clash => clash.id !== reschedulingBooking.id));
       toast({ title: 'Booking Rescheduled!', description: `Booking for ${reschedulingBooking.customerName} has been moved.` });
       closeRescheduleDialog();
     } catch (error) {
-      toast({ title: 'Error', description: 'Failed to reschedule booking.', variant: 'destructive' });
+      toast({
+        title: 'Error',
+        description: error instanceof SlotTakenError
+          ? 'That time is already booked. Please pick another one.'
+          : 'Failed to reschedule booking.',
+        variant: 'destructive',
+      });
     }
   };
+
+  const canReschedule = !!newTime && timeSlotsForReschedule.some(
+    slot => slot.available && slotKey(slot.time) === slotKey(newTime)
+  );
 
   const isDateInPast = (date: Date) => {
     const today = new Date();
@@ -407,6 +425,23 @@ const handleUpdateStatus = async (booking: Booking, status: 'Confirmed' | 'Pendi
       <div className="min-h-screen flex flex-col items-center justify-center bg-muted/40 gap-4">
         <Loader2 className="h-10 w-10 animate-spin text-primary" />
         <p className="text-muted-foreground text-sm font-medium">Verifying administrator session...</p>
+      </div>
+    );
+  }
+
+  if (accessProblem) {
+    return (
+      <div className="min-h-screen flex flex-col items-center justify-center bg-muted/40 gap-4 px-4 text-center">
+        <h1 className="text-2xl font-bold">
+          {accessProblem === 'not-admin' ? 'This account is not an administrator' : "We couldn't check your access"}
+        </h1>
+        <p className="text-muted-foreground text-sm">
+          {accessProblem === 'not-admin'
+            ? 'An administrator can add this user ID to the "admins" collection in Firebase:'
+            : 'Check your connection and reload the page.'}
+        </p>
+        {accessProblem === 'not-admin' && <code className="break-all rounded bg-muted px-3 py-2 text-sm">{currentUser?.uid}</code>}
+        <Button variant="outline" onClick={handleSignOut}>Sign out</Button>
       </div>
     );
   }
@@ -490,6 +525,18 @@ const handleUpdateStatus = async (booking: Booking, status: 'Confirmed' | 'Pendi
           <div className="grid gap-8 lg:grid-cols-2">
             <div id="bookings" className="bg-background p-6 rounded-lg shadow-sm">
               <h2 className="text-2xl font-bold mb-4">Upcoming Bookings</h2>
+              {clashes.length > 0 && (
+                <div role="alert" className="mb-4 rounded-md border border-destructive p-4 text-sm">
+                  <p className="font-medium">These bookings share a time with another one. Reschedule or cancel them:</p>
+                  <ul className="mt-2 list-disc pl-5">
+                    {clashes.map(clash => (
+                      <li key={clash.id}>
+                        {clash.customerName}, {format(inShopTime(clash.bookingDate), "MMM d, yyyy 'at' p")}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
               {isLoadingBookings ? (
                 <div className="flex justify-center items-center h-48">
                   <Loader2 className="h-8 w-8 animate-spin" />
@@ -526,7 +573,15 @@ const handleUpdateStatus = async (booking: Booking, status: 'Confirmed' | 'Pendi
                             <span className="font-bold md:hidden">Service: </span>
                             <div className="font-medium inline md:block">{booking.serviceName}</div>
                             <div className="text-sm text-muted-foreground pl-4 md:pl-0">
-                              <div>{booking.customerAddress}</div> 
+                              {booking.move ? (
+                                moveRows(booking.move).map(([label, value]) => (
+                                  <div key={label} className="whitespace-pre-line">
+                                    <span className="font-medium text-foreground">{label}:</span> {value}
+                                  </div>
+                                ))
+                              ) : (
+                                <div>{booking.customerAddress}</div>
+                              )}
                               {booking.additionalInfo && (
                                 <p className="text-xs italic mt-1">"{booking.additionalInfo}"</p>
                               )}
@@ -535,7 +590,7 @@ const handleUpdateStatus = async (booking: Booking, status: 'Confirmed' | 'Pendi
                           <TableCell className="block md:table-cell">
                             <span className="font-bold md:hidden">When: </span>
                             <span className="text-sm">
-                              {format(booking.bookingDate, 'MMM d, yyyy')} at {format(booking.bookingDate, 'p')}
+                              {format(inShopTime(booking.bookingDate), 'MMM d, yyyy')} at {format(inShopTime(booking.bookingDate), 'p')}
                             </span>
                           </TableCell>
                           <TableCell className="block md:table-cell">
@@ -633,7 +688,7 @@ const handleUpdateStatus = async (booking: Booking, status: 'Confirmed' | 'Pendi
               Manage Availability for {selectedDate ? format(selectedDate, 'MMMM d, yyyy') : ''}
             </DialogTitle>
             <DialogDescription>
-              Toggle time slots on or off for this specific day.
+              Block the whole day, or turn single time slots on or off.
             </DialogDescription>
           </DialogHeader>
           
@@ -641,13 +696,26 @@ const handleUpdateStatus = async (booking: Booking, status: 'Confirmed' | 'Pendi
             <div className="flex justify-center items-center h-48"><Loader2 className="h-8 w-8 animate-spin" /></div>
           ) : (
             <div className="space-y-2 py-4 max-h-[60vh] overflow-y-auto pr-6">
-              <h4 className="font-medium text-muted-foreground">Individual Time Slots</h4>
+              <div className="flex items-center justify-between rounded-md border p-3">
+                <Label htmlFor="block-day">Block the entire day</Label>
+                <Switch id="block-day" checked={isDayBlocked} onCheckedChange={setIsDayBlocked} />
+              </div>
+              {bookedKeysForDay.size > 0 && (
+                <p className="text-sm text-muted-foreground">
+                  Blocking a day or a time does not cancel the bookings it already has.
+                </p>
+              )}
+              <h4 className="pt-2 font-medium text-muted-foreground">Individual Time Slots</h4>
               {timeSlotsForDay.map(slot => (
                 <div key={slot.time} className="flex items-center justify-between p-2 bg-muted rounded-md">
-                  <Label htmlFor={`time-modal-${slot.time}`}>{slot.time}</Label>
+                  <Label htmlFor={`time-modal-${slot.time}`}>
+                    {slot.time}
+                    {bookedKeysForDay.has(slotKey(slot.time)) && <Badge className="ml-2">Booked</Badge>}
+                  </Label>
                   <Switch
                     id={`time-modal-${slot.time}`}
-                    checked={slot.available}
+                    checked={slot.available && !isDayBlocked}
+                    disabled={isDayBlocked}
                     onCheckedChange={() => handleToggleTimeSlotInModal(slot.time)}
                   />
                 </div>
@@ -682,11 +750,14 @@ const handleUpdateStatus = async (booking: Booking, status: 'Confirmed' | 'Pendi
 
               <div className="w-full max-w-sm pt-4">
                 <h4 className="font-semibold text-center mb-2">Select a New Time</h4>
+                {!timeSlotsForReschedule.some(slot => slot.available) && (
+                    <p className="text-center text-sm text-muted-foreground">No times are open on this day.</p>
+                )}
                 <div className="grid grid-cols-3 gap-2">
                     {timeSlotsForReschedule.map((slot) => (
                         <Button
                             key={slot.time}
-                            variant={newTime === slot.time ? 'default' : 'secondary'}
+                            variant={newTime && slotKey(newTime) === slotKey(slot.time) ? 'default' : 'secondary'}
                             onClick={() => setNewTime(slot.time)}
                             disabled={!slot.available}
                         >
@@ -698,7 +769,7 @@ const handleUpdateStatus = async (booking: Booking, status: 'Confirmed' | 'Pendi
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={closeRescheduleDialog}>Cancel</Button>
-            <Button onClick={handleReschedule}>Save Changes</Button>
+            <Button onClick={handleReschedule} disabled={!canReschedule}>Save Changes</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

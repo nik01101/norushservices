@@ -1,8 +1,9 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useToast } from '@/hooks/use-toast';
-import { Button } from '@/components/ui/button';
+import { SubmitButton, type SubmitStatus } from '@/components/tuls/SubmitButton';
+import { phoneFromInput } from '@/lib/phone';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
@@ -11,16 +12,24 @@ import { collection, addDoc, serverTimestamp } from 'firebase/firestore';
 
 export function ContactForm() {
     const { toast } = useToast();
-    const [isLoading, setIsLoading] = useState(false);
+    const [status, setStatus] = useState<SubmitStatus>('idle');
 
     const [name, setName] = useState('');
     const [email, setEmail] = useState('');
     const [phone, setPhone] = useState('');
     const [message, setMessage] = useState('');
 
+    // the result stays on the button for a moment, then it is ready again
+    useEffect(() => {
+        if (status !== 'done' && status !== 'error') return;
+        const id = setTimeout(() => setStatus('idle'), 2500);
+        return () => clearTimeout(id);
+    }, [status]);
+
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
-        setIsLoading(true);
+        if (status === 'busy') return;
+        setStatus('busy');
 
         try {
             const messagesCollectionRef = collection(db, 'contact_messages');
@@ -44,6 +53,7 @@ export function ContactForm() {
             setEmail('');
             setPhone('');
             setMessage('');
+            setStatus('done');
 
         } catch (error) {
             console.error("Error sending message:", error);
@@ -52,8 +62,7 @@ export function ContactForm() {
                 description: 'Please try sending your message again.',
                 variant: 'destructive',
             });
-        } finally {
-            setIsLoading(false);
+            setStatus('error');
         }
     };
 
@@ -85,7 +94,7 @@ export function ContactForm() {
                     type="tel" 
                     required 
                     value={phone} 
-                    onChange={(e) => setPhone(e.target.value)} 
+                    onChange={(e) => setPhone(phoneFromInput(e.target))} 
                 />
             </div>
             <div className="space-y-2">
@@ -97,9 +106,7 @@ export function ContactForm() {
                     onChange={(e) => setMessage(e.target.value)}
                 />
             </div>
-            <Button type="submit" className="w-full" disabled={isLoading}>
-                {isLoading ? 'Sending...' : 'Send Message'}
-            </Button>
+            <SubmitButton status={status} label="Send Message" doneLabel="Message sent" />
         </form>
     );
 }
