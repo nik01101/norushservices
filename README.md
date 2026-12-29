@@ -25,12 +25,14 @@ Customers pick a service and book an open time. The business confirms, reschedul
 - Live availability: hours that are taken or switched off can't be picked.
 - A dedicated moving form with pickup and drop-off addresses, floors, elevators and home size.
 - Address suggestions from Google Maps.
-- Emails when a booking is received, confirmed or cancelled.
+- Emails when a booking is received, confirmed, moved or cancelled.
 - Photo gallery, customer reviews and a contact form.
 
 **For the business (`/admin/login`)**
 
-- Confirm, cancel or reschedule bookings.
+- A panel made for the phone: today's jobs, bookings, calendar and inbox.
+- Call, text or open the map for a customer in one tap.
+- Confirm, cancel or reschedule bookings, and search all of them.
 - Block a whole day, or switch single hours on and off.
 - Read the messages sent from the contact form.
 - An email alert for every new booking.
@@ -97,6 +99,7 @@ src/
 │   ├── admin/            Login and dashboard
 │   └── ...               Services, gallery, about, contact, confirmation
 ├── components/           Booking form, header, footer and other site components
+│   ├── admin/            Screens of the admin panel
 │   ├── tuls/             Custom animated components
 │   └── ui/               shadcn/ui components and home page sections
 ├── lib/                  Bookings, emails, moving details and helpers

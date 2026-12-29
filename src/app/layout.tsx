@@ -4,6 +4,7 @@ import './globals.css';
 import { Toaster } from "@/components/ui/toaster";
 import { Header } from '@/components/Header';
 import { Footer } from '@/components/Footer';
+import { HideOnAdmin } from '@/components/HideOnAdmin';
 import { Inter, Noto_Sans } from 'next/font/google';
 import localFont from 'next/font/local';
 import { QueryProvider } from '@/components/QueryProvider';
@@ -104,9 +105,9 @@ export default function RootLayout({
       <body className="font-body antialiased h-full">
         <QueryProvider>
           <div className="flex flex-col min-h-screen">
-            <Header />
+            <HideOnAdmin><Header /></HideOnAdmin>
             <main className="">{children}</main>
-            <Footer />
+            <HideOnAdmin><Footer /></HideOnAdmin>
           </div>
           <Toaster />
         </QueryProvider>
