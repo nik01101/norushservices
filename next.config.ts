@@ -44,11 +44,9 @@ const nextConfig: NextConfig = {
     ignoreDuringBuilds: true,
   },
   images: {
-    // App Hosting turns image optimization off unless this is set
-    unoptimized: false,
-    formats: ['image/avif', 'image/webp'],
-    deviceSizes: [640, 750, 828, 1080, 1200, 1920],
-    imageSizes: [16, 32, 48, 64, 96, 128, 256, 384],
+    // Photos are saved at the size they are shown (see src/img). Resizing them on the server
+    // took up to 10 seconds for the first visitor of each size.
+    unoptimized: true,
   },
   webpack: (config) => {
     config.module.rules.push({

@@ -1,7 +1,7 @@
 
 import type { Metadata } from 'next';
 import Image from 'next/image';
-import rodo from '../../img/rodopic.jpg';
+import rodo from '../../img/rodrigo.webp';
 
 export const metadata: Metadata = {
   title: 'About Us',

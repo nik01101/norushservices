@@ -5,7 +5,7 @@ import React, { useEffect, useRef } from 'react';
 import anime from 'animejs';
 import { Instagram, Facebook, Music } from 'lucide-react';
 import Image from 'next/image';
-import rodo from '../../img/icon_3.png';
+import rodo from '../../img/icon.webp';
 import Link from 'next/link';
 import { cn } from '@/lib/utils';
 
@@ -78,7 +78,6 @@ const SocialCard: React.FC<SocialCardProps> = ({ platform, handle, icon: Icon, l
             src={rodo}
             alt="Rodrigo, founder of No Rush"
             className="object-cover w-full h-full object-center [image-rendering:high-quality]"
-            quality={100}
             width={64} height={64}
           />
         </div>

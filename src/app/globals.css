@@ -71,13 +71,13 @@
   }
   .footerbg{
     background-repeat: repeat-x;
-    background-image: url("../img/footer_2.png");
+    background-image: url("../img/footer-bg.webp");
     background-position: left;
     background-size: contain;
   }
   .sectionbg{
     background-repeat: repeat-x;
-    background-image: url("../img/fondo_mas_chiquita_osi_osi.png");
+    background-image: url("../img/section-bg.webp");
     background-position: left;
     background-size: auto 100%;
   }
