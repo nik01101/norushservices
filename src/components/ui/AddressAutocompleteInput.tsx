@@ -17,9 +17,10 @@ interface AddressAutocompleteInputProps {
   onAddressSelect: (address: string) => void;
   initialValue?: string;
   apiKey: string | null;
+  id?: string;
 }
 
-export function AddressAutocompleteInput({ onAddressSelect, initialValue = '', apiKey}: AddressAutocompleteInputProps) {
+export function AddressAutocompleteInput({ onAddressSelect, initialValue = '', apiKey, id = 'address'}: AddressAutocompleteInputProps) {
   const { isLoaded } = useJsApiLoader({
     id: 'google-map-script',
     googleMapsApiKey: apiKey || "",
@@ -39,7 +40,9 @@ export function AddressAutocompleteInput({ onAddressSelect, initialValue = '', a
   const onPlaceChanged = () => {
     if (autocompleteRef.current !== null) {
       const place = autocompleteRef.current.getPlace();
-      const formattedAddress = place.formatted_address || '';
+      const formattedAddress = place?.formatted_address;
+      // Enter without a suggestion gives no address: keep what was typed
+      if (!formattedAddress) return;
       setInputValue(formattedAddress);
       onAddressSelect(formattedAddress); // Pass the validated address back to the parent
     } else {
@@ -65,10 +68,16 @@ export function AddressAutocompleteInput({ onAddressSelect, initialValue = '', a
       }}
     >
       <Input
+        id={id}
         type="text"
         placeholder="Enter a New York City address"
         value={inputValue}
-        onChange={(e) => setInputValue(e.target.value)}
+        onChange={(e) => {
+          setInputValue(e.target.value);
+          onAddressSelect(''); // edited by hand: it has to be picked again
+        }}
+        // Enter picks a suggestion here; it must not submit the form
+        onKeyDown={(e) => e.key === 'Enter' && e.preventDefault()}
         required
       />
     </Autocomplete>

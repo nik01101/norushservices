@@ -96,7 +96,6 @@ export default function RootLayout({
   return (
     <html lang="en" className={`h-full ${inter.variable} ${noto.variable} ${akira.variable}`} suppressHydrationWarning>
       <head>
-        <link rel="preconnect" href="https://picsum.photos" />
         <script
           type="application/ld+json"
           dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}

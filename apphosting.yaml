@@ -1,17 +1,19 @@
-specVersion: v1alpha1
-
+# Guide: https://firebase.google.com/docs/app-hosting/configure
+# Values set in the Firebase console take priority over the ones in this file.
 runConfig:
-  # Adding a CPU setting to see if it forces the parser to process this section.
-  # The default is 1, so this doesn't change performance.
-  cpu: 1 
-  
-  # Environment variables and secrets configuration
-  environmentVariables:
-    NEXT_PUBLIC_GOOGLE_MAPS_API_KEY:
-      secret: GOOGLE_MAPS_API_KEY
-    RESEND_API_KEY:
-      secret: RESEND_API_KEY
-    ADMIN_NOTIFICATION_EMAIL: "[EMAIL_ADDRESS]"
+  cpu: 1
 
-# The buildConfig can remain empty as Next.js is auto-detected.
-buildConfig: {}
+env:
+  # Secrets live in Cloud Secret Manager. Only their names go here, never the values.
+  - variable: NEXT_PUBLIC_GOOGLE_MAPS_API_KEY
+    secret: GOOGLE_MAPS_API_KEY
+  - variable: RESEND_API_KEY
+    secret: RESEND_API_KEY
+    availability:
+      - RUNTIME
+
+  # Inbox that receives the "New Booking" alerts
+  - variable: ADMIN_NOTIFICATION_EMAIL
+    value: norushnyc@gmail.com
+    availability:
+      - RUNTIME

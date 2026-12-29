@@ -4,6 +4,7 @@ import Image from 'next/image';
 import type { Service } from '@/lib/types';
 import { Card, CardContent} from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
+import { Spotlight } from '@/components/tuls/Spotlight';
 import { ArrowRight } from 'lucide-react';
 import furnitureImage from '../../img/landing/3.png';
 import mountingImage from '../../img/landing/2.png';
@@ -31,11 +32,11 @@ export function ServicesCards() {
                 </div>
             </div>
             <div className="container mx-auto px-8 md:px-6 py-9">
-                    <div className="grid grid-cols-1 gap-8 py-12 sm:grid-cols-2 lg:grid-cols-4 justify-center">
+                    <Spotlight className="grid grid-cols-1 gap-8 py-12 sm:grid-cols-2 lg:grid-cols-4 justify-center">
                         {services.map((service) => {
                           const displayPrice = service.price ? service.price.replace(/^\$\$/, '$') : 'Fixed Rate';
                           return (
-                            <Card key={service.serviceId} className="mx-auto bg-secondary text-secondary-foreground rounded-3xl overflow-hidden flex flex-col shadow-lg border-none max-w-sm transition-all duration-300 hover:-translate-y-1 hover:shadow-2xl">
+                            <Card key={service.serviceId} data-spotlight className="mx-auto bg-secondary text-secondary-foreground rounded-3xl overflow-hidden flex flex-col shadow-lg border-none max-w-sm transition-all duration-300 hover:-translate-y-1 hover:shadow-2xl">
                                 <div className="p-2">
                                 <div className="relative aspect-[4/3] rounded-2xl overflow-hidden transform-gpu [transform:translateZ(0)]">
                                 <Image
@@ -53,11 +54,11 @@ export function ServicesCards() {
                                 <h3 className="font-headline text-3xl font-[Akira] uppercase text-secondary-foreground leading-tight">{service.name}</h3>
                                 <p className="mt-2 text-secondary-foreground/90 flex-grow">{service.description}</p>
                                 {service.extraFee && (
-                                    <p className="mt-2 text-sm text-[#bd702d] font-medium">{service.extraFee}</p>
+                                    <p className="mt-2 text-sm text-[#f0b27a] font-medium">{service.extraFee}</p>
                                 )}
-                                <div className="mt-6 flex justify-between items-end">
-                                    <p className="text-4xl sm:text-3xl font-bold text-[#bd702d]">{displayPrice}</p>
-                                    <Button asChild className="bg-[#bd702d] text-accent-foreground rounded-lg hover:bg-accent/90 transition-transform active:scale-95">
+                                <div className="mt-6 flex flex-wrap justify-between items-center gap-3">
+                                    <p className="whitespace-nowrap text-3xl lg:text-2xl xl:text-3xl font-bold text-accent">{displayPrice}</p>
+                                    <Button asChild className="bg-accent text-accent-foreground rounded-lg hover:bg-[#f0b27a] transition-transform active:scale-95">
                                     <Link href={`/book/${service.serviceId}`}>
                                         Book Now <ArrowRight className="ml-2 h-4 w-4" />
                                     </Link>
@@ -67,7 +68,7 @@ export function ServicesCards() {
                             </Card>
                           );
                         })}
-                    </div>
+                    </Spotlight>
                 </div>
         </section>
     );

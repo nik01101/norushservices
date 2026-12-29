@@ -1,4 +1,26 @@
-'use server';
+// Not 'use server': the browser must never call these directly. See booking-emails.ts.
+import 'server-only';
+
+import { moveRows, type MoveDetails } from '@/lib/moving';
+
+// Customers type these values, so they must not be able to add HTML to the emails
+const escapeHtml = (value: string) =>
+  String(value)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+
+/** Where the job is: one address, or both ends of a move. Values are ready to put in HTML. */
+const locationRows = (data: { customerAddress: string; move?: MoveDetails }, label: string): [string, string][] =>
+  data.move
+    ? moveRows(data.move).map(([name, value]) => [name, escapeHtml(value).replace(/\n/g, '<br/>')])
+    : [[label, escapeHtml(data.customerAddress)]];
+
+const locationTableRows = (data: { customerAddress: string; move?: MoveDetails }) =>
+  locationRows(data, 'Location')
+    .map(([name, value]) => `<tr><td style="padding: 6px 12px 6px 0; color: #6b7280; vertical-align: top; white-space: nowrap;">${name}:</td><td style="padding: 6px 0; font-weight: 600; text-align: right; color: #111827;">${value}</td></tr>`)
+    .join('');
 
 interface BookingEmailData {
   customerName: string;
@@ -9,6 +31,7 @@ interface BookingEmailData {
   formattedDate: string;
   formattedTime: string;
   customerAddress: string;
+  move?: MoveDetails;
   additionalInfo?: string;
 }
 
@@ -71,7 +94,7 @@ export async function sendBookingConfirmationEmails(data: BookingEmailData) {
           <div style="padding: 32px 24px;">
             <h2 style="font-size: 20px; color: #111827; margin-top: 0;">We've received your booking request!</h2>
             <p style="font-size: 15px; line-height: 1.6; color: #4b5563;">
-              Hi <strong>${data.customerName}</strong>, thank you for booking with No Rush. We have received your request and will reach out shortly via phone or email to confirm final details.
+              Hi <strong>${escapeHtml(data.customerName)}</strong>, thank you for booking with No Rush. We have received your request and will reach out shortly via phone or email to confirm final details.
             </p>
             
             <div style="background-color: #f9fafb; border-radius: 12px; padding: 20px; margin: 24px 0; border: 1px solid #f3f4f6;">
@@ -79,28 +102,25 @@ export async function sendBookingConfirmationEmails(data: BookingEmailData) {
               <table style="width: 100%; border-collapse: collapse; font-size: 14px;">
                 <tr>
                   <td style="padding: 6px 0; color: #6b7280;">Service:</td>
-                  <td style="padding: 6px 0; font-weight: 600; text-align: right; color: #111827;">${data.serviceName}</td>
+                  <td style="padding: 6px 0; font-weight: 600; text-align: right; color: #111827;">${escapeHtml(data.serviceName)}</td>
                 </tr>
                 <tr>
                   <td style="padding: 6px 0; color: #6b7280;">Estimated Rate:</td>
-                  <td style="padding: 6px 0; font-weight: 600; text-align: right; color: #bd702d;">${data.servicePrice}</td>
+                  <td style="padding: 6px 0; font-weight: 600; text-align: right; color: #bd702d;">${escapeHtml(data.servicePrice)}</td>
                 </tr>
                 <tr>
                   <td style="padding: 6px 0; color: #6b7280;">Date:</td>
-                  <td style="padding: 6px 0; font-weight: 600; text-align: right; color: #111827;">${data.formattedDate}</td>
+                  <td style="padding: 6px 0; font-weight: 600; text-align: right; color: #111827;">${escapeHtml(data.formattedDate)}</td>
                 </tr>
                 <tr>
                   <td style="padding: 6px 0; color: #6b7280;">Preferred Time:</td>
-                  <td style="padding: 6px 0; font-weight: 600; text-align: right; color: #111827;">${data.formattedTime}</td>
+                  <td style="padding: 6px 0; font-weight: 600; text-align: right; color: #111827;">${escapeHtml(data.formattedTime)}</td>
                 </tr>
-                <tr>
-                  <td style="padding: 6px 0; color: #6b7280;">Location:</td>
-                  <td style="padding: 6px 0; font-weight: 600; text-align: right; color: #111827;">${data.customerAddress}</td>
-                </tr>
+                ${locationTableRows(data)}
                 ${data.additionalInfo ? `
                 <tr>
                   <td style="padding: 6px 0; color: #6b7280; vertical-align: top;">Notes:</td>
-                  <td style="padding: 6px 0; text-align: right; color: #4b5563;">${data.additionalInfo}</td>
+                  <td style="padding: 6px 0; text-align: right; color: #4b5563;">${escapeHtml(data.additionalInfo)}</td>
                 </tr>
                 ` : ''}
               </table>
@@ -122,13 +142,13 @@ export async function sendBookingConfirmationEmails(data: BookingEmailData) {
     const adminHtml = `
       <div style="font-family: sans-serif; padding: 20px;">
         <h2 style="color: #bd702d;">🚨 New Booking Request Received</h2>
-        <p><strong>Customer:</strong> ${data.customerName}</p>
-        <p><strong>Email:</strong> <a href="mailto:${data.customerEmail}">${data.customerEmail}</a></p>
-        <p><strong>Phone:</strong> <a href="tel:${data.customerPhone}">${data.customerPhone}</a></p>
-        <p><strong>Service:</strong> ${data.serviceName} (${data.servicePrice})</p>
-        <p><strong>Date & Time:</strong> ${data.formattedDate} at ${data.formattedTime}</p>
-        <p><strong>Address:</strong> ${data.customerAddress}</p>
-        ${data.additionalInfo ? `<p><strong>Additional Info:</strong> ${data.additionalInfo}</p>` : ''}
+        <p><strong>Customer:</strong> ${escapeHtml(data.customerName)}</p>
+        <p><strong>Email:</strong> <a href="mailto:${escapeHtml(data.customerEmail)}">${escapeHtml(data.customerEmail)}</a></p>
+        <p><strong>Phone:</strong> <a href="tel:${escapeHtml(data.customerPhone)}">${escapeHtml(data.customerPhone)}</a></p>
+        <p><strong>Service:</strong> ${escapeHtml(data.serviceName)} (${escapeHtml(data.servicePrice)})</p>
+        <p><strong>Date & Time:</strong> ${escapeHtml(data.formattedDate)} at ${escapeHtml(data.formattedTime)}</p>
+        ${locationRows(data, 'Address').map(([name, value]) => `<p><strong>${name}:</strong> ${value}</p>`).join('')}
+        ${data.additionalInfo ? `<p><strong>Additional Info:</strong> ${escapeHtml(data.additionalInfo)}</p>` : ''}
         <br/>
         <a href="https://norushservices.com/admin/dashboard" style="background:#bd702d; color:#fff; padding:10px 16px; text-decoration:none; border-radius:6px;">Open Admin Dashboard</a>
       </div>
@@ -164,6 +184,7 @@ export async function sendBookingStatusConfirmationEmail(data: {
   formattedDate: string;
   formattedTime: string;
   customerAddress: string;
+  move?: MoveDetails;
   additionalInfo?: string;
 }) {
   const apiKey = process.env.RESEND_API_KEY;
@@ -205,17 +226,17 @@ export async function sendBookingStatusConfirmationEmail(data: {
     <div style="padding: 32px 24px;">
       <h2 style="font-size: 20px; color: #111827; margin-top: 0;">Your Booking Has Been Confirmed!</h2>
       <p style="font-size: 15px; line-height: 1.6; color: #4b5563;">
-        Hi <strong>${data.customerName}</strong>, great news! Your booking for <strong>${data.serviceName}</strong> has been confirmed. Here are your details:
+        Hi <strong>${escapeHtml(data.customerName)}</strong>, great news! Your booking for <strong>${escapeHtml(data.serviceName)}</strong> has been confirmed. Here are your details:
       </p>
 
       <div style="background-color: #f0fdf4; border-radius: 12px; padding: 20px; margin: 24px 0; border: 1px solid #bbf7d0;">
         <h3 style="font-size: 14px; text-transform: uppercase; color: #6b7280; margin: 0 0 16px 0; letter-spacing: 0.5px;">Confirmation Details</h3>
         <table style="width: 100%; border-collapse: collapse; font-size: 14px;">
-          <tr><td style="padding: 6px 0; color: #6b7280;">Service:</td><td style="padding: 6px 0; font-weight: 600; text-align: right; color: #111827;">${data.serviceName}</td></tr>
-          <tr><td style="padding: 6px 0; color: #6b7280;">Date:</td><td style="padding: 6px 0; font-weight: 600; text-align: right; color: #111827;">${data.formattedDate}</td></tr>
-          <tr><td style="padding: 6px 0; color: #6b7280;">Time:</td><td style="padding: 6px 0; font-weight: 600; text-align: right; color: #111827;">${data.formattedTime}</td></tr>
-          <tr><td style="padding: 6px 0; color: #6b7280;">Location:</td><td style="padding: 6px 0; font-weight: 600; text-align: right; color: #111827;">${data.customerAddress}</td></tr>
-          ${data.additionalInfo ? `<tr><td style="padding: 6px 0; color: #6b7280; vertical-align: top;">Notes:</td><td style="padding: 6px 0; text-align: right; color: #4b5563;">${data.additionalInfo}</td></tr>` : ''}
+          <tr><td style="padding: 6px 0; color: #6b7280;">Service:</td><td style="padding: 6px 0; font-weight: 600; text-align: right; color: #111827;">${escapeHtml(data.serviceName)}</td></tr>
+          <tr><td style="padding: 6px 0; color: #6b7280;">Date:</td><td style="padding: 6px 0; font-weight: 600; text-align: right; color: #111827;">${escapeHtml(data.formattedDate)}</td></tr>
+          <tr><td style="padding: 6px 0; color: #6b7280;">Time:</td><td style="padding: 6px 0; font-weight: 600; text-align: right; color: #111827;">${escapeHtml(data.formattedTime)}</td></tr>
+          ${locationTableRows(data)}
+          ${data.additionalInfo ? `<tr><td style="padding: 6px 0; color: #6b7280; vertical-align: top;">Notes:</td><td style="padding: 6px 0; text-align: right; color: #4b5563;">${escapeHtml(data.additionalInfo)}</td></tr>` : ''}
         </table>
       </div>
 
@@ -257,6 +278,7 @@ export async function sendBookingCancellationEmail(data: {
   formattedDate: string;
   formattedTime: string;
   customerAddress: string;
+  move?: MoveDetails;
   additionalInfo?: string;
 }) {
   const apiKey = process.env.RESEND_API_KEY;
@@ -298,17 +320,17 @@ export async function sendBookingCancellationEmail(data: {
     <div style="padding: 32px 24px;">
       <h2 style="font-size: 20px; color: #b91c1c; margin-top: 0;">Your Booking Has Been Cancelled</h2>
       <p style="font-size: 15px; line-height: 1.6; color: #4b5563;">
-        Hi <strong>${data.customerName}</strong>, unfortunately your booking for <strong>${data.serviceName}</strong> has been cancelled. Here are the details of what was cancelled:
+        Hi <strong>${escapeHtml(data.customerName)}</strong>, unfortunately your booking for <strong>${escapeHtml(data.serviceName)}</strong> has been cancelled. Here are the details of what was cancelled:
       </p>
 
       <div style="background-color: #fef2f2; border-radius: 12px; padding: 20px; margin: 24px 0; border: 1px solid #fecaca;">
         <h3 style="font-size: 14px; text-transform: uppercase; color: #6b7280; margin: 0 0 16px 0; letter-spacing: 0.5px;">Cancelled Booking Details</h3>
         <table style="width: 100%; border-collapse: collapse; font-size: 14px;">
-          <tr><td style="padding: 6px 0; color: #6b7280;">Service:</td><td style="padding: 6px 0; font-weight: 600; text-align: right; color: #111827;">${data.serviceName}</td></tr>
-          <tr><td style="padding: 6px 0; color: #6b7280;">Date:</td><td style="padding: 6px 0; font-weight: 600; text-align: right; color: #111827;">${data.formattedDate}</td></tr>
-          <tr><td style="padding: 6px 0; color: #6b7280;">Time:</td><td style="padding: 6px 0; font-weight: 600; text-align: right; color: #111827;">${data.formattedTime}</td></tr>
-          <tr><td style="padding: 6px 0; color: #6b7280;">Location:</td><td style="padding: 6px 0; font-weight: 600; text-align: right; color: #111827;">${data.customerAddress}</td></tr>
-          ${data.additionalInfo ? `<tr><td style="padding: 6px 0; color: #6b7280; vertical-align: top;">Notes:</td><td style="padding: 6px 0; text-align: right; color: #4b5563;">${data.additionalInfo}</td></tr>` : ''}
+          <tr><td style="padding: 6px 0; color: #6b7280;">Service:</td><td style="padding: 6px 0; font-weight: 600; text-align: right; color: #111827;">${escapeHtml(data.serviceName)}</td></tr>
+          <tr><td style="padding: 6px 0; color: #6b7280;">Date:</td><td style="padding: 6px 0; font-weight: 600; text-align: right; color: #111827;">${escapeHtml(data.formattedDate)}</td></tr>
+          <tr><td style="padding: 6px 0; color: #6b7280;">Time:</td><td style="padding: 6px 0; font-weight: 600; text-align: right; color: #111827;">${escapeHtml(data.formattedTime)}</td></tr>
+          ${locationTableRows(data)}
+          ${data.additionalInfo ? `<tr><td style="padding: 6px 0; color: #6b7280; vertical-align: top;">Notes:</td><td style="padding: 6px 0; text-align: right; color: #4b5563;">${escapeHtml(data.additionalInfo)}</td></tr>` : ''}
         </table>
       </div>
 

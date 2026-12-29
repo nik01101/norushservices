@@ -1,0 +1,51 @@
+/* Looks for the interactive components in components/tuls, in No Rush colours. */
+
+/* Spotlight: a soft light on the card, and the same light on its 1px edge */
+[data-spotlight] {
+  position: relative;
+  isolation: isolate;
+}
+[data-spotlight]::before,
+[data-spotlight]::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  opacity: var(--light, 0);
+}
+[data-spotlight]::before {
+  z-index: -1;
+  background: radial-gradient(340px circle at var(--light-x, 50%) var(--light-y, 50%), hsl(var(--accent) / 0.32), transparent 70%);
+}
+[data-spotlight]::after {
+  padding: 1.5px;
+  background: radial-gradient(300px circle at var(--light-x, 50%) var(--light-y, 50%), hsl(var(--accent)), transparent 75%);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+}
+
+@keyframes slot-pop {
+  from { opacity: 0; transform: translateY(4px) scale(0.9); }
+}
+@keyframes step-in {
+  from { opacity: 0; transform: translateX(var(--from, 0)); }
+}
+@keyframes check-draw {
+  from { stroke-dashoffset: 1; }
+}
+@keyframes submit-shake {
+  20% { transform: translateX(-8px); }
+  40% { transform: translateX(6px); }
+  60% { transform: translateX(-4px); }
+  80% { transform: translateX(2px); }
+}
+.check-draw { stroke-dasharray: 1; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .slot-pop { animation: slot-pop 0.26s cubic-bezier(0.16, 1, 0.3, 1) backwards; }
+  .step-in { animation: step-in 0.36s cubic-bezier(0.16, 1, 0.3, 1) backwards; }
+  .check-draw { animation: check-draw 0.4s 0.1s ease-out backwards; }
+  .submit-shake { animation: submit-shake 0.4s ease-out; }
+}

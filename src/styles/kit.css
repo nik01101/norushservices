@@ -1,0 +1,263 @@
+/**
+ * kit.css — the tuls.dev design tokens and the few primitives every component shares.
+ * Copy it once, next to motion.js; every component's own stylesheet builds on it.
+ *
+ * Wrap components in an element with class "kit". Light is the default; set
+ * data-theme="dark" for the dark set, and --k-accent (with --k-on-accent and --k-accent-text,
+ * the code view writes all three for you) for the accent.
+ * The site around the library uses these same values.
+ */
+.kit {
+  /* ground: the surface components sit on; fill: soft control backgrounds; raised: things that float */
+  --k-ground: #ffffff;
+  --k-fill: #f0f0f0;
+  --k-fill-2: #e6e6e6;
+  --k-fill-3: #dadada;
+  --k-raised: #ffffff;
+  --k-line: rgba(17, 17, 17, 0.09);
+  --k-line-2: rgba(17, 17, 17, 0.16);
+  --k-ink: #111111;
+  --k-ink-2: #3b3b3b;
+  --k-mute: #636363; /* 4.5:1 or better on every surface up to fill-2, the hover row */
+  --k-faint: #a1a1a1;
+  --k-on-ink: #ffffff;
+  --k-accent: #2f55ff;
+  --k-on-accent: #ffffff; /* ink or white, whichever reads better on the accent (white on cobalt) */
+  --k-accent-text: #2e53f8; /* the accent as text: as near the accent as 4.5:1 allows, up to fill-2 */
+  --k-danger: #cc2d38; /* white on it, and it as text, both 4.5:1 or better */
+  --k-ok: #287c49;
+
+  /* shape: small radii on chrome, larger on surfaces, pills for controls */
+  --k-r-xs: 6px;
+  --k-r-sm: 10px;
+  --k-r-md: 14px;
+  --k-r-lg: 18px;
+  --k-r-xl: 24px;
+  --k-r-full: 999px;
+
+  /* size: three control heights; spacing runs on 4 */
+  --k-h-sm: 32px;
+  --k-h-md: 38px;
+  --k-h-lg: 46px;
+
+  /* type: one grotesk in two weights, a mono for data */
+  --k-font: 'Geist Variable', 'Geist', system-ui, sans-serif;
+  --k-mono: 'Geist Mono Variable', 'Geist Mono', ui-monospace, monospace;
+  --k-t-xs: 12px;
+  --k-t-sm: 13.5px;
+  --k-t-md: 15px;
+  --k-t-lg: 17px;
+  --k-t-xl: 22px;
+
+  /* depth: soft, layered, never a hard edge */
+  --k-sh-1: 0 1px 2px rgba(0, 0, 0, 0.05), 0 2px 8px rgba(0, 0, 0, 0.04);
+  --k-sh-2: 0 1px 2px rgba(0, 0, 0, 0.05), 0 10px 26px -10px rgba(0, 0, 0, 0.18);
+  --k-sh-3: 0 2px 6px rgba(0, 0, 0, 0.04), 0 20px 48px -16px rgba(0, 0, 0, 0.2);
+  --k-sh-thumb: 0 0 0 1px rgba(0, 0, 0, 0.06), 0 1px 3px rgba(0, 0, 0, 0.16), 0 4px 10px -2px rgba(0, 0, 0, 0.12);
+
+  /* motion: the house ease; springs live in motion.ts */
+  --k-ease: cubic-bezier(0.16, 1, 0.3, 1);
+  --k-fast: 0.18s;
+  --k-mid: 0.32s;
+
+  color: var(--k-ink);
+  font: 400 var(--k-t-md) / 1.45 var(--k-font);
+  letter-spacing: -0.01em;
+  font-feature-settings: 'tnum';
+  -webkit-font-smoothing: antialiased;
+  color-scheme: light;
+}
+.kit[data-theme='dark'] {
+  --k-ground: #161616;
+  --k-fill: #232323;
+  --k-fill-2: #2c2c2c;
+  --k-fill-3: #383838;
+  --k-raised: #343434; /* in the dark, what floats is lighter */
+  --k-line: rgba(255, 255, 255, 0.09);
+  --k-line-2: rgba(255, 255, 255, 0.16);
+  --k-ink: #f2f2f2;
+  --k-ink-2: #d0d0d0;
+  --k-mute: #a3a3a3; /* 4.5:1 or better up to fill-3, a hovered row on a raised surface */
+  --k-faint: #646464;
+  --k-on-ink: #111111;
+  --k-accent-text: #879cf9;
+  --k-danger: #e97b7f; /* ink on it, and it as text up to a raised surface, both 4.5:1 or better */
+  --k-ok: #52ad76;
+  --k-sh-1: 0 1px 2px rgba(0, 0, 0, 0.4), 0 2px 8px rgba(0, 0, 0, 0.25);
+  --k-sh-2: 0 1px 2px rgba(0, 0, 0, 0.4), 0 12px 28px -10px rgba(0, 0, 0, 0.6);
+  --k-sh-3: 0 2px 6px rgba(0, 0, 0, 0.35), 0 24px 52px -16px rgba(0, 0, 0, 0.7);
+  --k-sh-thumb: inset 0 1px 0 rgba(255, 255, 255, 0.07), 0 1px 3px rgba(0, 0, 0, 0.5), 0 4px 10px -2px rgba(0, 0, 0, 0.4);
+  color-scheme: dark;
+}
+
+/* resets carry no specificity (:where), so a component's own one-class rules always win */
+:where(.kit) *,
+:where(.kit) *::before,
+:where(.kit) *::after {
+  box-sizing: border-box;
+}
+:where(.kit) :where(button, input, textarea, select) {
+  font: inherit;
+  color: inherit;
+  letter-spacing: inherit;
+}
+.kit :where(button) {
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.kit :focus-visible {
+  outline: 2px solid var(--k-ink);
+  outline-offset: 2px;
+}
+.kit .k-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+.kit .k-mono {
+  font-family: var(--k-mono);
+  font-size: 0.86em;
+  letter-spacing: 0;
+}
+
+/* ── button: three sizes, five fills, always a pill ─────────── */
+.kit .k-btn {
+  --h: var(--k-h-md);
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  height: var(--h);
+  padding: 0 calc(var(--h) * 0.42);
+  border: 0;
+  border-radius: var(--k-r-full);
+  background: var(--k-fill);
+  color: var(--k-ink);
+  font-size: var(--k-t-sm);
+  font-weight: 500;
+  white-space: nowrap;
+  user-select: none;
+  isolation: isolate;
+  transition: background var(--k-fast), color var(--k-fast), box-shadow var(--k-fast);
+}
+/* Hover is a state layer: a wash of the button's own text colour over whatever fill it has,
+   behind the label. It never replaces the background, so a component that recolours a button
+   (an accent morph, a danger pill) keeps a hover that matches, and its text stays readable. */
+.kit .k-btn::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background: currentColor;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--k-fast);
+}
+.kit .k-btn:hover:not(:disabled, [aria-disabled='true'])::after {
+  opacity: 0.07;
+}
+.kit .k-btn[data-fill='solid']:hover:not(:disabled, [aria-disabled='true'])::after {
+  opacity: 0.13; /* light on ink reads fainter than ink on light */
+}
+.kit .k-btn:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.kit .k-btn svg {
+  flex: none;
+  font-size: 1.15em;
+}
+.kit .k-btn[data-size='sm'] {
+  --h: var(--k-h-sm);
+  font-size: 13px;
+}
+.kit .k-btn[data-size='lg'] {
+  --h: var(--k-h-lg);
+  font-size: var(--k-t-md);
+}
+.kit .k-btn[data-fill='solid'] {
+  background: var(--k-ink);
+  color: var(--k-on-ink);
+}
+.kit .k-btn[data-fill='accent'] {
+  background: var(--k-accent);
+  color: var(--k-on-accent);
+}
+.kit .k-btn[data-fill='raised'] {
+  background: var(--k-raised);
+  box-shadow: var(--k-sh-1);
+}
+.kit .k-btn[data-fill='raised']:hover:where(:not(:disabled)) {
+  box-shadow: var(--k-sh-2);
+}
+.kit .k-btn[data-fill='ghost'] {
+  background: transparent;
+}
+.kit .k-btn[data-shape='square'] {
+  width: var(--h);
+  padding: 0;
+}
+
+/* ── field: a single-line input shell ───────────────────────── */
+.kit .k-field {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: var(--k-h-md);
+  padding: 0 14px;
+  border-radius: var(--k-r-full);
+  background: var(--k-fill);
+  transition: background var(--k-fast), box-shadow var(--k-fast);
+}
+.kit .k-field:focus-within {
+  background: var(--k-ground);
+  box-shadow: 0 0 0 1px var(--k-line-2), var(--k-sh-1);
+}
+.kit .k-field input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: none;
+  background: transparent;
+  font-size: var(--k-t-sm);
+}
+.kit .k-field input::placeholder {
+  color: var(--k-mute);
+}
+
+/* ── raised surface: menus, popovers, toasts ────────────────── */
+.kit .k-pop {
+  border-radius: var(--k-r-lg);
+  background: var(--k-raised);
+  box-shadow: var(--k-sh-3);
+}
+.kit[data-theme='dark'] .k-pop {
+  background: #262626;
+  box-shadow: inset 0 0 0 1px var(--k-line), var(--k-sh-3);
+}
+
+/* ── small text roles ───────────────────────────────────────── */
+.kit .k-label {
+  font-size: var(--k-t-sm);
+  color: var(--k-ink-2);
+}
+.kit .k-hint {
+  font-size: var(--k-t-xs);
+  color: var(--k-mute);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .kit *,
+  .kit *::before,
+  .kit *::after {
+    transition-duration: 0.001ms !important;
+  }
+}

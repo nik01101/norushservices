@@ -6,6 +6,7 @@ import { useState } from 'react';
 import { Menu, LogIn } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Sheet, SheetContent, SheetTrigger } from '@/components/ui/sheet';
+import { NavPill } from '@/components/tuls/NavPill';
 import { cn } from '@/lib/utils';
 import Image from 'next/image';
 import logo from '../img/icon_3.png';
@@ -34,20 +35,7 @@ export function Header() {
             </p>
           </div>
         </Link>
-        <nav className="hidden md:flex items-center gap-6">
-          {navItems.map((item) => (
-            <Link
-              key={item.name}
-              href={item.href}
-              className={cn(
-                'text-sm font-medium transition-colors hover:text-primary',
-                pathname === item.href ? 'text-primary' : 'text-muted-foreground'
-              )}
-            >
-              {item.name}
-            </Link>
-          ))}
-        </nav>
+        <NavPill items={navItems} activeHref={pathname} className="hidden md:flex" />
         <div className="hidden md:flex items-center gap-4">
           <Link href="/admin/login">
             <Button variant="outline" size="sm">
