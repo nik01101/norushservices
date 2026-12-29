@@ -1,83 +1,156 @@
-# No Rush Services - Web Application
+# No Rush Services
 
-This is a full-stack web application for "No Rush", a company providing professional furniture assembly, mounting, and moving services in New York City. The application allows customers to browse services, get in touch, and book appointments. It also includes a dedicated admin dashboard for managing bookings, messages, and availability.
+Website and booking system for **No Rush**, a New York City company that offers furniture assembly, mounting, trash removal and local moving.
 
-## Tech Stack
+Customers pick a service and book an open time. The business confirms, reschedules or cancels each booking from an admin dashboard.
 
-- **Framework:** [Next.js](https://nextjs.org/) (App Router)
-- **Language:** [TypeScript](https://www.typescriptlang.org/)
-- **Styling:** [Tailwind CSS](https://tailwindcss.com/)
-- **UI Components:** [ShadCN](https://ui.shadcn.com/)
-- **Animations:** [Framer Motion](https://www.framer.com/motion/)
-- **Backend & Database:** [Firebase](https://firebase.google.com/)
-  - **Database:** Cloud Firestore
-  - **Authentication:** Firebase Authentication (for admin login)
-  - **Deployment:** Firebase App Hosting
-- **Address Autocomplete:** [Google Maps Platform](https://developers.google.com/maps)
+**Live site:** [norushservices.com](https://norushservices.com)
 
----
+![No Rush home page](docs/images/homepage.jpg)
+
+## Contents
+
+- [Features](#features)
+- [Tech stack](#tech-stack)
+- [Getting started](#getting-started)
+- [Project structure](#project-structure)
+- [How it works](#how-it-works)
+- [Deployment](#deployment)
 
 ## Features
 
-### Customer-Facing Site
+**For customers**
 
-- **Homepage:** An engaging landing page showcasing services, testimonials, and company information.
-- **Service Listings:** A detailed view of all services offered, including descriptions and pricing.
-- **Online Booking:** A multi-step form for customers to select a service, date, and time, and provide their details.
-- **Address Autocomplete:** Integrates with the Google Maps API to provide accurate, validated NYC address suggestions.
-- **Contact Form:** Allows users to send direct messages to the business.
-- **Gallery:** A showcase of completed projects.
-- **Responsive Design:** Fully responsive layout for seamless viewing on desktops, tablets, and mobile devices.
-- **Smooth Animations:** Subtle page transitions and fade-in animations for a polished user experience.
+- Three-step booking: date and time, details, review.
+- Live availability: hours that are taken or switched off can't be picked.
+- A dedicated moving form with pickup and drop-off addresses, floors, elevators and home size.
+- Address suggestions from Google Maps.
+- Emails when a booking is received, confirmed or cancelled.
+- Photo gallery, customer reviews and a contact form.
 
-### Admin Dashboard (`/admin`)
+**For the business (`/admin/login`)**
 
-- **Secure Login:** A dedicated login page for administrators.
-- **Booking Management:** View, confirm, cancel, and reschedule upcoming bookings.
-- **Availability Control:** Manage available time slots for any given day via an interactive calendar.
-- **Inbox:** View and manage incoming messages from the contact form.
+- Confirm, cancel or reschedule bookings.
+- Block a whole day, or switch single hours on and off.
+- Read the messages sent from the contact form.
+- An email alert for every new booking.
 
----
+## Tech stack
 
-## Getting Started
+| Area | Tools |
+| --- | --- |
+| App | [Next.js 15](https://nextjs.org/) (App Router), React 18, TypeScript |
+| Interface | [Tailwind CSS](https://tailwindcss.com/), [shadcn/ui](https://ui.shadcn.com/), custom animated components |
+| Database and login | [Cloud Firestore](https://firebase.google.com/docs/firestore), [Firebase Authentication](https://firebase.google.com/docs/auth) |
+| Email | [Resend](https://resend.com/) |
+| Addresses | [Google Maps Platform](https://developers.google.com/maps) |
+| Hosting | [Firebase App Hosting](https://firebase.google.com/docs/app-hosting) |
 
-To run this project locally, you will need to have [Node.js](https://nodejs.org/) and `npm` installed.
+## Getting started
 
-### 1. Installation
-
-Clone the repository and install the necessary dependencies:
-
-```bash
-npm install
-```
-
-### 2. Environment Variables
-
-This project requires a Firebase configuration and a Google Maps API key. You will need to set up a `.env.local` file in the root of the project with your Firebase credentials.
-
-Your Firebase configuration can be obtained from your project settings in the Firebase Console.
-
-### 3. Running the Development Server
-
-Once the dependencies are installed and environment variables are set, you can start the development server:
+You need [Node.js](https://nodejs.org/) 20 or later.
 
 ```bash
+git clone https://github.com/nik01101/norushservices.git
+cd norushservices
+npm ci
 npm run dev
 ```
 
-The application will be available at [http://localhost:9002](http://localhost:9002).
+Open [http://localhost:9002](http://localhost:9002).
 
----
+> [!WARNING]
+> `src/firebaseConfig.js` points to the live Firebase project, also when you run the site on your computer. A booking or message you send locally is real and takes a real time slot. To experiment, use your own Firebase project: change `src/firebaseConfig.js` and the project ID in `src/lib/firebase-admin.ts`.
 
-## Project Structure
+### Environment variables
 
-- `src/app/`: Main application routes (App Router).
-  - `(public)`: Group for all customer-facing routes.
-  - `admin/`: Routes for the admin dashboard.
-  - `book/`: Dynamic route for the service booking page.
-- `src/components/`: Reusable React components.
-  - `ui/`: Components generated by ShadCN.
-- `src/lib/`: Utility functions, type definitions, and static data.
-- `src/firebase/`: Firebase configuration and initialization.
-- `public/`: Static assets like images and fonts.
-- `firestore.rules`: Security rules for the Cloud Firestore database.
+The site starts without any of these. To use address suggestions and emails locally, create a `.env.local` file in the root folder. Git ignores it; never commit keys.
+
+| Variable | Needed for | If missing |
+| --- | --- | --- |
+| `GOOGLE_MAPS_API_KEY` | Address suggestions, which the booking form requires | Read from Secret Manager if you have access; otherwise bookings can't be completed |
+| `RESEND_API_KEY` | Sending emails | No emails are sent |
+| `RESEND_FROM_EMAIL` | Sender of the emails | Uses the No Rush bookings address |
+| `ADMIN_NOTIFICATION_EMAIL` | Inbox for new booking alerts | Uses the No Rush inbox |
+
+Emails also need server access to Firebase. App Hosting provides it; locally, sign in with an account that has access to the project:
+
+```bash
+gcloud auth application-default login
+```
+
+### Commands
+
+| Command | What it does |
+| --- | --- |
+| `npm run dev` | Starts the development server on port 9002 |
+| `npm run build` | Creates the production build. It does not check types |
+| `npm start` | Serves the production build |
+| `npm run typecheck` | Checks types. It currently reports one known error, in `src/components/ui/sidebar.tsx` |
+
+## Project structure
+
+```text
+src/
+├── app/                  Pages
+│   ├── book/[serviceId]/ Booking page for each service
+│   ├── admin/            Login and dashboard
+│   └── ...               Services, gallery, about, contact, confirmation
+├── components/           Booking form, header, footer and other site components
+│   ├── tuls/             Custom animated components
+│   └── ui/               shadcn/ui components and home page sections
+├── lib/                  Bookings, emails, moving details and helpers
+├── img/, fonts/, styles/ Images, fonts and extra styles
+└── firebaseConfig.js     Firebase connection used by the browser
+firestore.rules           Who can read and write each part of the database
+apphosting.yaml           Hosting settings and environment variables
+```
+
+## How it works
+
+### Database
+
+| Firestore collection | Contents |
+| --- | --- |
+| `services` | Catalog used by the booking pages and emails |
+| `availability/settings` | Default hours and days without service. Booking pages need this document |
+| `daily_availability` | Changes for a specific day |
+| `bookings` | Customer bookings |
+| `booked_slots` | Hours already taken, without customer details |
+| `contact_messages` | Messages from the contact form |
+| `admins` | Users who can open the dashboard |
+
+The cards on the home and services pages are written in `src/components/ui/servicescards.tsx`. When a name, description or price changes, update both that file and the `services` collection.
+
+### One booking per hour
+
+Each active booking owns one document in `booked_slots`, named after its date and time. The booking and its slot are saved together, and `firestore.rules` refuses a second booking for the same hour. Cancelling a booking frees its hour. All times are New York time. The logic is in `src/lib/booking-slots.ts`.
+
+### Emails
+
+The browser only sends a booking's ID. The server reads the saved booking and decides the recipient and contents. See `src/lib/booking-emails.ts` and `src/lib/email.ts`.
+
+### Adding an administrator
+
+1. In the Firebase console, create the user under **Authentication** and copy the user ID (UID).
+2. In **Firestore**, add a document to `admins` whose ID is that UID. It can be empty.
+3. Sign in at `/admin/login`.
+
+## Deployment
+
+**The site:** every change to `main` is published automatically by Firebase App Hosting. Work on a branch and open a pull request, and run `npm run build` before merging.
+
+**The database rules:** these are not published with the site. After changing `firestore.rules`, publish them with:
+
+```bash
+npx firebase-tools deploy --only firestore:rules
+```
+
+If a change touches both the site and the rules, publish them close together: bookings can fail while the two don't match.
+
+**Keys:** production keys live in Cloud Secret Manager. `apphosting.yaml` holds only their names. To set one and give the site access to it:
+
+```bash
+npx firebase-tools apphosting:secrets:set RESEND_API_KEY
+npx firebase-tools apphosting:secrets:grantaccess RESEND_API_KEY --backend norushservices
+```
