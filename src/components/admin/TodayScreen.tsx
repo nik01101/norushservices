@@ -1,7 +1,7 @@
 import { format } from 'date-fns';
-import { Check } from 'lucide-react';
+import { Check, ChevronDown } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import type { Booking } from '@/lib/admin-bookings';
+import { isOver, type Booking } from '@/lib/admin-bookings';
 import { inShopTime, type BookingClash } from '@/lib/booking-slots';
 import { BookingActions, BookingRow, Empty, Loading, ScreenTitle, SectionTitle, StatusPill } from './parts';
 
@@ -16,17 +16,13 @@ interface TodayScreenProps {
   onCancel: (booking: Booking) => void;
 }
 
-/** A job is still "next" for this long after it starts, so its address stays at hand on the way. */
-const ARRIVING = 60 * 60_000;
-
 export function TodayScreen({ now, todayId, bookings, clashes, busyId, onOpen, onConfirm, onCancel }: TodayScreenProps) {
   const active = bookings?.filter((b) => b.status !== 'Cancelled') ?? [];
   const jobs = active.filter((b) => b.status === 'Confirmed');
-  const pending = active.filter((b) => b.status === 'Pending');
-  const next = jobs.find((b) => b.bookingDate.getTime() + ARRIVING > now.getTime());
-  const today = jobs.filter((b) => b.dateId === todayId && b !== next);
-  const later = today.filter((b) => next && b.bookingDate > next.bookingDate);
-  const earlier = today.filter((b) => !later.includes(b));
+  const pending = active.filter((b) => b.status === 'Pending' && !isOver(b, now));
+  const next = jobs.find((b) => !isOver(b, now));
+  const later = jobs.filter((b) => b.dateId === todayId && b !== next && !isOver(b, now));
+  const finished = active.filter((b) => isOver(b, now));
 
   return (
     <>
@@ -68,8 +64,6 @@ export function TodayScreen({ now, todayId, bookings, clashes, busyId, onOpen, o
             )}
             {later.length > 0 && <SectionTitle>Later today</SectionTitle>}
             <div className="space-y-3">{later.map((b) => <BookingRow key={b.id} booking={b} onOpen={onOpen} />)}</div>
-            {earlier.length > 0 && <SectionTitle>Earlier today</SectionTitle>}
-            <div className="space-y-3">{earlier.map((b) => <BookingRow key={b.id} booking={b} onOpen={onOpen} />)}</div>
           </div>
 
           <div>
@@ -92,6 +86,18 @@ export function TodayScreen({ now, todayId, bookings, clashes, busyId, onOpen, o
               ))}
             </div>
           </div>
+
+          {finished.length > 0 && (
+            <details className="group mt-6 lg:col-span-2">
+              <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between rounded-xl border px-4 text-sm font-semibold text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-details-marker]:hidden">
+                Earlier today ({finished.length})
+                <ChevronDown className="h-5 w-5 transition-transform group-open:rotate-180" aria-hidden />
+              </summary>
+              <div className="mt-3 grid grid-cols-1 gap-3 lg:grid-cols-2">
+                {finished.map((b) => <BookingRow key={b.id} booking={b} onOpen={onOpen} />)}
+              </div>
+            </details>
+          )}
         </div>
       )}
     </>
