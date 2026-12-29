@@ -2,6 +2,7 @@
 
 import { useJsApiLoader, Autocomplete } from '@react-google-maps/api';
 import { Input } from '@/components/ui/input';
+import { LIMITS } from '@/lib/limits';
 import { useRef, useState } from 'react';
 
 // Define the geographical bounds for New York City
@@ -71,6 +72,7 @@ export function AddressAutocompleteInput({ onAddressSelect, initialValue = '', a
         id={id}
         type="text"
         placeholder="Enter a New York City address"
+        maxLength={LIMITS.address}
         value={inputValue}
         onChange={(e) => {
           setInputValue(e.target.value);

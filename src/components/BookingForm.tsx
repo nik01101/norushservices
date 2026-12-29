@@ -25,6 +25,7 @@ import { EMPTY_MOVE, MOVING_SERVICE_ID, moveRows, type MoveDetails } from '@/lib
 import { AddressAutocompleteInput } from '@/components/ui/AddressAutocompleteInput';
 import { format } from 'date-fns';
 import { emailNewBooking } from '@/lib/booking-emails';
+import { LIMITS, MAX_DAYS_AHEAD } from '@/lib/limits';
 
 const TAKEN = 'Sorry, that time is no longer available. Please pick another one.';
 const STEPS = ['Date & time', 'Your details', 'Review'];
@@ -197,7 +198,9 @@ const isDateUnavailable = (date: Date) => {
   today.setHours(0, 0, 0, 0); 
 
   const dateId = dateIdOf(date);
-  return date < today || disabledDates.includes(dateId) || blockedDates.includes(dateId);
+  const lastDay = new Date(today);
+  lastDay.setDate(lastDay.getDate() + MAX_DAYS_AHEAD);
+  return date < today || date > lastDay || disabledDates.includes(dateId) || blockedDates.includes(dateId);
 }
 
 const modifiers = {
@@ -333,16 +336,16 @@ return (
           <h2 tabIndex={-1} className={heading}>Enter Your Details</h2>
           <div className="space-y-2">
             <Label htmlFor="name">Full Name</Label>
-            <Input id="name" autoComplete="name" placeholder="John Doe" value={name} onChange={(e) => setName(e.target.value)} required />
+            <Input id="name" maxLength={LIMITS.name} autoComplete="name" placeholder="John Doe" value={name} onChange={(e) => setName(e.target.value)} required />
           </div>
           <div className="grid gap-6 sm:grid-cols-2">
             <div className="space-y-2">
               <Label htmlFor="email">Email</Label>
-              <Input id="email" type="email" autoComplete="email" placeholder="john.doe@example.com" value={email} onChange={(e) => setEmail(e.target.value)} required />
+              <Input id="email" maxLength={LIMITS.email} type="email" autoComplete="email" placeholder="john.doe@example.com" value={email} onChange={(e) => setEmail(e.target.value)} required />
             </div>
             <div className="space-y-2">
               <Label htmlFor="phone">Phone Number</Label>
-              <Input id="phone" type="tel" autoComplete="tel" placeholder="(123) 456-7890" value={phone} onChange={(e) => setPhone(phoneFromInput(e.target))} required />
+              <Input id="phone" maxLength={LIMITS.phone} type="tel" autoComplete="tel" placeholder="(123) 456-7890" value={phone} onChange={(e) => setPhone(phoneFromInput(e.target))} required />
             </div>
           </div>
           {isMoving ? (
@@ -357,6 +360,7 @@ return (
             <Label htmlFor="additional-info">Additional Information (optional)</Label>
             <Textarea
               id="additional-info"
+              maxLength={LIMITS.additionalInfo}
               placeholder={isMoving
                 ? 'e.g., large or fragile items, parking instructions, building rules, etc.'
                 : 'e.g., specific IKEA model numbers, parking instructions, 2nd floor walk-up, etc.'}
