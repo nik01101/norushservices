@@ -2,7 +2,7 @@
 import Link from 'next/link';
 import Image from 'next/image';
 import logo from '../img/logo_png.png';
-import { TestimonialCarousel,TestimonialCarousel2 } from './ui/testimonies';
+import { Testimonials } from './ui/testimonies';
 import { ServicesCards } from './ui/servicescards';
 import {LandingCarousel} from './ui/landingpics';
 import {SocialMedia} from './ui/socials';
@@ -58,8 +58,7 @@ export function HomePage() {
               </p>
             </div>
           </div>
-          <TestimonialCarousel/>
-          <TestimonialCarousel2/>
+          <Testimonials/>
         </div>
       </section>
       <section className="w-full">

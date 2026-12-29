@@ -364,3 +364,50 @@ export async function sendBookingCancellationEmail(data: {
     return { success: false, error };
   }
 }
+
+// ==================== Contact Form ====================
+
+/** Tells the business about a message from the contact form. Replying writes to the visitor. */
+export async function sendContactMessageEmail(data: { name: string; email: string; phone: string; message: string }) {
+  const apiKey = process.env.RESEND_API_KEY;
+  if (!apiKey) {
+    console.warn('[EMAIL WARNING] RESEND_API_KEY not set. Contact message alert not sent.');
+    return { success: false, reason: 'RESEND_API_KEY not configured' };
+  }
+
+  try {
+    const res = await fetch('https://api.resend.com/emails', {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${apiKey}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        from: process.env.RESEND_FROM_EMAIL || 'No Rush <bookings@norushservices.com>',
+        to: [process.env.ADMIN_NOTIFICATION_EMAIL || 'norushnyc@gmail.com'],
+        reply_to: data.email,
+        // a subject is one line
+        subject: `New message from ${data.name.replace(/\s+/g, ' ')}`,
+        html: `
+      <div style="font-family: sans-serif; padding: 20px;">
+        <h2 style="color: #bd702d;">New message from the contact form</h2>
+        <p><strong>Name:</strong> ${escapeHtml(data.name)}</p>
+        <p><strong>Email:</strong> <a href="mailto:${escapeHtml(data.email)}">${escapeHtml(data.email)}</a></p>
+        <p><strong>Phone:</strong> <a href="tel:${escapeHtml(data.phone)}">${escapeHtml(data.phone)}</a></p>
+        <p style="white-space: pre-wrap;">${escapeHtml(data.message)}</p>
+        <p style="color: #6b7280;">Reply to this email to answer them.</p>
+        <a href="https://norushservices.com/admin/dashboard" style="background:#bd702d; color:#fff; padding:10px 16px; text-decoration:none; border-radius:6px;">Open Admin Dashboard</a>
+      </div>`,
+      }),
+    });
+
+    if (!res.ok) {
+      const errorText = await res.text();
+      throw new Error(`Resend API error (${res.status}): ${errorText}`);
+    }
+    return { success: true };
+  } catch (error) {
+    console.error('[EMAIL ERROR] Failed to send contact message alert:', error);
+    return { success: false, error };
+  }
+}

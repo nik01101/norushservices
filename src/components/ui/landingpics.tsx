@@ -1,9 +1,9 @@
 import Image from 'next/image';
 import { Carousel } from '@/components/tuls/Carousel';
-import furnitureImage from '../../img/landing/3.png';
-import mountingImage from '../../img/landing/2.png';
-import trashImage from '../../img/landing/trashremoval.png';
-import movingImage from '../../img/landing/mount2.png';
+import furnitureImage from '../../img/landing/3.webp';
+import mountingImage from '../../img/landing/2.webp';
+import trashImage from '../../img/landing/trashremoval.webp';
+import movingImage from '../../img/landing/mount2.webp';
 
 const slides = [
   { src: furnitureImage, alt: 'Expert furniture assembly service by No Rush in New York City' },

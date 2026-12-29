@@ -20,12 +20,15 @@ import { Slots, displayTime } from '@/components/tuls/Slots';
 import { SubmitButton, type SubmitStatus } from '@/components/tuls/SubmitButton';
 import { phoneFromInput } from '@/lib/phone';
 import { cn } from '@/lib/utils';
-import { MoveFields } from '@/components/MoveFields';
+import { MoveFields, type MoveUnits } from '@/components/MoveFields';
 import { EMPTY_MOVE, MOVING_SERVICE_ID, moveRows, type MoveDetails } from '@/lib/moving';
-import { AddressAutocompleteInput } from '@/components/ui/AddressAutocompleteInput';
+import { AddressAutocompleteInput, UnitInput, withUnit } from '@/components/ui/AddressAutocompleteInput';
 import { format } from 'date-fns';
 import { emailNewBooking } from '@/lib/booking-emails';
 import { LIMITS, MAX_DAYS_AHEAD } from '@/lib/limits';
+import { CALL_HREF, PHONE, TEXT_HREF } from '@/lib/contact';
+import { PRICE_NOTES } from '@/lib/pricing';
+import { rememberBooking } from '@/lib/last-booking';
 
 const TAKEN = 'Sorry, that time is no longer available. Please pick another one.';
 const STEPS = ['Date & time', 'Your details', 'Review'];
@@ -54,6 +57,8 @@ const [phone, setPhone] = useState('');
 const [address, setAddress] = useState('');
 const isMoving = service.serviceId === MOVING_SERVICE_ID;
 const [move, setMove] = useState<MoveDetails>(EMPTY_MOVE);
+const [unit, setUnit] = useState('');
+const [moveUnits, setMoveUnits] = useState<MoveUnits>({ origin: '', destination: '' });
 const [status, setStatus] = useState<SubmitStatus>('idle');
 const [step, setStep] = useState(0);
 const [forward, setForward] = useState(true);
@@ -61,6 +66,15 @@ const [problem, setProblem] = useState('');
 const topRef = useRef<HTMLDivElement>(null);
 const detailsRef = useRef<HTMLDivElement>(null);
 const price = service.price ? service.price.replace(/^\$\$/, '$') : 'Fixed Rate';
+const priceNote = PRICE_NOTES[service.serviceId];
+
+// what gets saved, shown and emailed: the addresses with their apartment
+const fullAddress = withUnit(address, isMoving ? moveUnits.origin : unit);
+const fullMove: MoveDetails = {
+  ...move,
+  origin: withUnit(move.origin, moveUnits.origin),
+  destination: withUnit(move.destination, moveUnits.destination),
+};
 
 const goToStep = (next: number) => {
   setProblem('');
@@ -79,9 +93,9 @@ const handleContinue = () => {
     if (!field.disabled && !field.reportValidity()) return;
   }
   if (isMoving && !(address && move.destination)) {
-    return setProblem(`Choose your ${address ? 'drop-off' : 'pickup'} address from the suggestions that appear as you type.`);
+    return setProblem(`Choose your ${address ? 'drop-off' : 'pickup'} address from the suggestions, or use it as typed.`);
   }
-  if (!address) return setProblem('Choose your address from the suggestions that appear as you type.');
+  if (!address) return setProblem('Choose your address from the suggestions, or use it as typed.');
   goToStep(2);
 };
 
@@ -231,8 +245,8 @@ const handleBooking = async (e: React.FormEvent) => {
       customerName: name,
       customerEmail: email,
       customerPhone: phone,
-      customerAddress: address,
-      ...(isMoving && { move }),
+      customerAddress: fullAddress,
+      ...(isMoving && { move: fullMove }),
       additionalInfo: additionalInfo,
     };
 
@@ -245,10 +259,12 @@ const handleBooking = async (e: React.FormEvent) => {
     });
 
     setStatus('done');
-    toast({
-      title: 'Booking Submitted!',
-      description: "We've received your request and will confirm shortly.",
-      className: 'bg-accent text-accent-foreground',
+    rememberBooking({
+      service: service.name,
+      when: `${format(date, 'EEEE, MMMM d, yyyy')} at ${displayTime(selectedTime)}`,
+      price,
+      priceNote,
+      email,
     });
     router.push('/booking-confirmation');
 
@@ -349,12 +365,15 @@ return (
             </div>
           </div>
           {isMoving ? (
-            <MoveFields move={move} onChange={handleMoveChange} apiKey={googleMapsApiKey} />
+            <MoveFields move={move} onChange={handleMoveChange} apiKey={googleMapsApiKey} units={moveUnits} onUnitsChange={(change) => setMoveUnits((current) => ({ ...current, ...change }))} />
           ) : (
-            <div className="space-y-2">
-              <Label htmlFor="address">Address</Label>
-              <AddressAutocompleteInput onAddressSelect={handleAddressSelect} apiKey={googleMapsApiKey}/>
-            </div>
+            <>
+              <div className="space-y-2">
+                <Label htmlFor="address">Address</Label>
+                <AddressAutocompleteInput onAddressSelect={handleAddressSelect} apiKey={googleMapsApiKey}/>
+              </div>
+              <UnitInput id="address-unit" value={unit} onChange={setUnit} />
+            </>
           )}
           <div className="space-y-2">
             <Label htmlFor="additional-info">Additional Information (optional)</Label>
@@ -379,10 +398,10 @@ return (
             {[
               ['Service', service.name],
               ['When', selectedTime ? `${format(date, 'EEEE, MMMM d, yyyy')} at ${displayTime(selectedTime)}` : ''],
-              ['Price', price],
+              ['Price', priceNote ? `${price}\n${priceNote}` : price],
               ['Name', name],
               ['Contact', `${email}\n${phone}`],
-              ...(isMoving ? moveRows(move) : [['Address', address]]),
+              ...(isMoving ? moveRows(fullMove) : [['Address', fullAddress]]),
               ['Notes', additionalInfo],
             ].filter(([, value]) => value).map(([term, value]) => (
               <div key={term} className="flex gap-4 px-4 py-3">
@@ -411,11 +430,15 @@ return (
           <SubmitButton
             className="flex-1"
             status={status}
-            label={step === 2 ? `Book for ${price}` : 'Continue'}
+            label={step === 2 ? 'Request booking' : 'Continue'}
             busyLabel="Submitting request…"
             doneLabel="Request sent"
           />
         </div>
+        <p className="text-center text-sm">
+          Prefer to talk? <a href={CALL_HREF} className="font-medium underline underline-offset-4">Call {PHONE}</a> or{' '}
+          <a href={TEXT_HREF} className="font-medium underline underline-offset-4">text us</a>.
+        </p>
       </div>
     </form>
   </div>

@@ -6,7 +6,9 @@ export const LIMITS = {
   name: 100,
   email: 254,
   phone: 40,
-  address: 300,
+  /** The rules accept 300: this leaves room for the apartment in front. */
+  address: 270,
+  unit: 20,
   additionalInfo: 2000,
   message: 5000,
 } as const;
