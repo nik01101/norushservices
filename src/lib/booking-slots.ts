@@ -132,11 +132,19 @@ export async function moveBooking(db: Firestore, bookingId: string, dateId: stri
   });
 }
 
+export interface BookingChange {
+  status?: string;
+  adminNotes?: string;
+  /** In dollars. null removes it. */
+  agreedPrice?: number | null;
+  isPaid?: boolean;
+}
+
 /**
- * Admin: changes a booking's status or private note. Cancelling frees its hour; any other status
+ * Admin: changes a booking's status, private note or payment. Cancelling frees its hour; any other status
  * needs it, and bookings saved before `booked_slots` existed get theirs here.
  */
-export async function updateBooking(db: Firestore, bookingId: string, change: { status?: string; adminNotes?: string }) {
+export async function updateBooking(db: Firestore, bookingId: string, change: BookingChange) {
   const bookingRef = doc(db, 'bookings', bookingId);
 
   await runTransaction(db, async (tx) => {

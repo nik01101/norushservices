@@ -3,6 +3,7 @@ import { format } from 'date-fns';
 import { Loader2, Mail, MessageSquare, Navigation, Phone, Plus } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { callHref, firstStop, hasNumber, mailHref, mapHref, textHref, type Booking, type BookingStatus } from '@/lib/admin-bookings';
+import { money } from '@/lib/money';
 import { cn } from '@/lib/utils';
 
 export const STATUS_COLOURS: Record<BookingStatus, string> = {
@@ -81,7 +82,9 @@ export function BookingRow({ booking, onOpen, showDate = false }: { booking: Boo
       </span>
       <span className="min-w-0 flex-1">
         <span className="block truncate font-semibold">{booking.customerName}</span>
-        <span className="block truncate text-sm text-muted-foreground">{booking.serviceName}</span>
+        <span className="block truncate text-sm text-muted-foreground">
+          {booking.agreedPrice !== null && `${money(booking.agreedPrice)}${booking.isPaid ? ' paid' : ''}, `}{booking.serviceName}
+        </span>
       </span>
       <StatusPill status={booking.status} />
     </button>

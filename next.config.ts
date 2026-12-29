@@ -33,6 +33,9 @@ const securityHeaders = [
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
+  // The home and services pages are ready-made and refresh every minute (see lib/service-cards.ts).
+  // Google's cache may keep an old copy for 5 minutes, so a new price is never hidden for long.
+  expireTime: 300,
   async headers() {
     return [{ source: '/:path*', headers: securityHeaders }];
   },

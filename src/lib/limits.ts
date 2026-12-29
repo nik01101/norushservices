@@ -13,6 +13,8 @@ export const LIMITS = {
   message: 5000,
   /** Only administrators write these, so the rules don't check them. */
   adminNotes: 2000,
+  servicePrice: 40,
+  serviceText: 300,
 } as const;
 
 /** How far ahead customers can book. The rules allow one day more, for time zones. */

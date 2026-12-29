@@ -1,26 +1,26 @@
 
 import Link from 'next/link';
 import Image from 'next/image';
-import type { Service } from '@/lib/types';
 import { Card, CardContent} from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Spotlight } from '@/components/tuls/Spotlight';
-import { PRICE_NOTES } from '@/lib/pricing';
+import { getServiceTexts } from '@/lib/service-cards';
 import { ArrowRight } from 'lucide-react';
 import furnitureImage from '../../img/landing/3.webp';
 import mountingImage from '../../img/landing/2.webp';
 import trashImage from '../../img/landing/trashremoval.webp';
 import movingImage from '../../img/landing/1.webp';
 
-const localServices = [
-    { id: 1, serviceId: 'furniture-assembly', name: 'Furniture Assembly', description: 'Expert assembly for your flat-pack furniture. Quick, reliable, and hassle-free.', price: '$50/Hr', imageUrl: furnitureImage, imageHint: 'furniture assembly'},
-    { id: 2, serviceId: 'tv-mounting', name: 'Mounting', description: 'Secure and professional mounting services for any wall type.', price: 'Fixed Rate', imageUrl: mountingImage, imageHint: 'living room'},
-    { id: 3, serviceId: 'trash-removal', name: 'Trash Removal Service', description: 'Efficient removal of unwanted furniture and trash. Extra fee may apply based on weight.', price: 'Fixed Rate', imageUrl: trashImage, imageHint: 'trash furniture removal'},
-    { id: 4, serviceId: 'local-moving', name: 'Moving', description: 'Efficient and careful moving services for your home or office within New York City.', price: '$80/Hr', imageUrl: movingImage, imageHint: 'moving boxes'},
+const CARDS = [
+    { serviceId: 'furniture-assembly', imageUrl: furnitureImage },
+    { serviceId: 'tv-mounting', imageUrl: mountingImage },
+    { serviceId: 'trash-removal', imageUrl: trashImage },
+    { serviceId: 'local-moving', imageUrl: movingImage },
 ];
 
-export function ServicesCards() {
-    const services = localServices;
+export async function ServicesCards() {
+    const texts = await getServiceTexts();
+    const services = CARDS.map((card) => ({ ...card, ...texts[card.serviceId] }));
 
     return (
         <section id="services" className="w-full py-12 md:py-24 lg:py-32 sectionbg relative">
@@ -36,7 +36,7 @@ export function ServicesCards() {
                     <Spotlight className="grid grid-cols-1 gap-8 py-12 sm:grid-cols-2 lg:grid-cols-4 justify-center">
                         {services.map((service) => {
                           const displayPrice = service.price ? service.price.replace(/^\$\$/, '$') : 'Fixed Rate';
-                          const note = PRICE_NOTES[service.serviceId];
+                          const note = service.priceNote;
                           return (
                             <Card key={service.serviceId} data-spotlight className="mx-auto bg-secondary text-secondary-foreground rounded-3xl overflow-hidden flex flex-col shadow-lg border-none max-w-sm transition-all duration-300 hover:-translate-y-1 hover:shadow-2xl">
                                 <div className="p-2">

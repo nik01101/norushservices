@@ -1,9 +1,12 @@
 'use server';
 
+import { revalidateTag } from 'next/cache';
 import { FieldValue, Timestamp } from 'firebase-admin/firestore';
 import { dateIdOf, dayFromId, slotDate, slotIdOf } from '@/lib/booking-slots';
 import { adminAuth, adminDb } from '@/lib/firebase-admin';
 import { LIMITS } from '@/lib/limits';
+import { SERVICES_TAG } from '@/lib/service-cards';
+import { parsePrice } from '@/lib/money';
 import { EMPTY_MOVE, MOVING_SERVICE_ID, type MoveDetails } from '@/lib/moving';
 import { getGoogleMapsApiKey } from '@/lib/server-utils';
 
@@ -27,6 +30,12 @@ export async function mapsKeyForAdmin(idToken: string) {
   return (await isAdmin(idToken)) ? getGoogleMapsApiKey() : null;
 }
 
+/** After a service is edited: rebuilds the pages that show it, without waiting for their next refresh. */
+export async function refreshServicePages(idToken: string) {
+  if (!(await isAdmin(idToken))) return;
+  revalidateTag(SERVICES_TAG);
+}
+
 export interface NewBooking {
   serviceId: string;
   customerName: string;
@@ -37,6 +46,8 @@ export interface NewBooking {
   move?: MoveDetails;
   additionalInfo: string;
   adminNotes: string;
+  /** In dollars. null when nothing was agreed yet. */
+  agreedPrice: number | null;
   dateId: string;
   time: string;
 }
@@ -53,10 +64,11 @@ export async function addBooking(input: NewBooking, idToken: string): Promise<Re
   const customerPhone = text(input?.customerPhone, LIMITS.phone);
   const customerEmail = text(input?.customerEmail, LIMITS.email);
   const customerAddress = text(input?.customerAddress, 300);
-  const { serviceId, dateId, time } = input ?? {};
+  const { serviceId, dateId, time, agreedPrice } = input ?? {};
   const isValid =
     customerName && customerPhone && customerAddress
     && (!customerEmail || /^[^@\s]+@[^@\s]+$/.test(customerEmail))
+    && (agreedPrice == null || (typeof agreedPrice === 'number' && parsePrice(String(agreedPrice)) === agreedPrice))
     && typeof serviceId === 'string' && /^[\w-]{1,128}$/.test(serviceId)
     && typeof dateId === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(dateId) && dateIdOf(dayFromId(dateId)) === dateId
     && typeof time === 'string' && /^(0?[1-9]|1[0-2]):[0-5]\d (AM|PM)$/.test(time);
@@ -89,6 +101,8 @@ export async function addBooking(input: NewBooking, idToken: string): Promise<Re
         ...(isMoving && { move }),
         additionalInfo: text(input.additionalInfo, LIMITS.additionalInfo),
         adminNotes: text(input.adminNotes, LIMITS.adminNotes),
+        agreedPrice: typeof agreedPrice === 'number' ? agreedPrice : null,
+        isPaid: false,
         bookingDate: Timestamp.fromDate(bookingDate),
         slotId,
         slotTime: time,

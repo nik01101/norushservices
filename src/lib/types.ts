@@ -3,8 +3,10 @@ export interface Service {
   id: string; 
   serviceId: string;
   name: string;
-  description: string;
+  /** Missing until the service is edited in the admin panel. */
+  description?: string;
   price: string;
+  priceNote?: string;
 }
 
 export interface AvailabilitySettings {

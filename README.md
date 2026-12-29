@@ -35,6 +35,11 @@ Customers pick a service and book an open time. The business confirms, reschedul
 - Confirm, cancel, reschedule or complete bookings, and search all of them.
 - Add a booking by hand for customers who call, with private notes.
 - Ready-made texts such as "On my way".
+- Write the agreed price of each job and mark it as paid.
+- See totals by week, month and service, and what is still to collect.
+- See a customer's earlier bookings.
+- Edit the name, price and description of each service.
+- Add the panel to the phone's home screen and open it like an app.
 - Set the usual hours, block one or several days, or switch single hours on and off.
 - Read the messages sent from the contact form.
 - An email alert for every new booking.
@@ -117,7 +122,7 @@ apphosting.yaml           Hosting settings and environment variables
 
 | Firestore collection | Contents |
 | --- | --- |
-| `services` | Catalog used by the booking pages and emails |
+| `services` | Name, price and description of each service, for the website and emails |
 | `availability/settings` | Default hours and days without service. Booking pages need this document |
 | `daily_availability` | Changes for a specific day |
 | `bookings` | Customer bookings |
@@ -125,7 +130,7 @@ apphosting.yaml           Hosting settings and environment variables
 | `contact_messages` | Messages from the contact form |
 | `admins` | Users who can open the dashboard |
 
-The cards on the home and services pages are written in `src/components/ui/servicescards.tsx`. When a name, description or price changes, update both that file and the `services` collection.
+Services are edited in the admin panel, under Business. The home and services pages refresh with the change (`src/lib/service-cards.ts`). A service nobody has edited yet shows the original texts in `src/lib/pricing.ts`, which are also used if the catalog can't be read. To add a new service, also give it a photo in `src/components/ui/servicescards.tsx`.
 
 ### One booking per hour
 
@@ -133,7 +138,7 @@ Each active booking owns one document in `booked_slots`, named after its date an
 
 ### Bookings added by hand
 
-The admin panel saves these on the server, in `src/lib/admin-actions.ts`, because `firestore.rules` only accepts requests with an email and with status `pending`. Every function there must first check that the caller is an administrator. `adminNotes` on a booking is the private note: never put it in an email.
+The admin panel saves these on the server, in `src/lib/admin-actions.ts`, because `firestore.rules` only accepts requests with an email and with status `pending`. Every function there must first check that the caller is an administrator. `adminNotes` on a booking is the private note: never put it in an email. The same goes for `agreedPrice` and `isPaid`.
 
 ### Emails
 
