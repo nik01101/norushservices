@@ -152,13 +152,33 @@ export function useBooking(id: string | null) {
   return found?.id === id ? found?.booking : undefined;
 }
 
-/** The newest `count` messages from the contact form. */
+/** Every message nobody has marked as read, newest first, however old it is. */
+export function useUnreadMessages() {
+  const [messages, setMessages] = useState<ContactMessage[] | null>(null);
+  const [error, setError] = useState(false);
+
+  useEffect(() => onSnapshot(
+    // sorted here: Firestore would need an index to filter and sort at once
+    query(collection(db, 'contact_messages'), where('status', '==', 'unread')),
+    (snapshot) => {
+      const time = (m: ContactMessage) => m.createdAt?.getTime() ?? 0;
+      setMessages(snapshot.docs.map((d) => toMessage(d.id, d.data())).sort((a, b) => time(b) - time(a)));
+      setError(false);
+    },
+    failed('new messages', setError),
+  ), []);
+
+  return { messages, error };
+}
+
+/** The newest `count` messages from the contact form, read or not. Reads nothing while `count` is 0. */
 export function useMessages(count: number) {
   const [messages, setMessages] = useState<ContactMessage[] | null>(null);
   const [hasMore, setHasMore] = useState(false);
   const [error, setError] = useState(false);
 
   useEffect(() => {
+    if (!count) return;
     const newest = query(collection(db, 'contact_messages'), orderBy('createdAt', 'desc'), limit(count + 1));
     return onSnapshot(newest, (snapshot) => {
       setMessages(snapshot.docs.slice(0, count).map((d) => toMessage(d.id, d.data())));
@@ -213,6 +233,10 @@ export const textHref = (phone: string) => `sms:${digits(phone)}`;
 export const mailHref = (email: string) => `mailto:${encodeURIComponent(email).replace('%40', '@')}`;
 export const mapHref = (address: string) => `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(address)}`;
 export const hasNumber = (phone: string) => /\d{3}/.test(digits(phone));
+
+/** A job stays in view for an hour after it starts, so its address is at hand on the way. */
+const ARRIVING = 60 * 60_000;
+export const isOver = (booking: Booking, now: Date) => booking.bookingDate.getTime() + ARRIVING <= now.getTime();
 
 /** Where the job starts: a move begins at its pickup address. */
 export const firstStop = (booking: Booking) => booking.move?.origin || booking.customerAddress;

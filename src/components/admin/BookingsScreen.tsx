@@ -3,9 +3,8 @@ import { format } from 'date-fns';
 import { Search } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { matchesSearch, usePastBookings, type Booking } from '@/lib/admin-bookings';
-import { cn } from '@/lib/utils';
-import { BookingRow, Empty, LoadError, Loading, ScreenTitle, SectionTitle } from './parts';
+import { isOver, matchesSearch, usePastBookings, type Booking } from '@/lib/admin-bookings';
+import { BookingRow, Empty, FilterChip, LoadError, Loading, ScreenTitle, SectionTitle } from './parts';
 
 const FILTERS = ['Upcoming', 'Pending', 'Past', 'Cancelled'] as const;
 type Filter = (typeof FILTERS)[number];
@@ -22,12 +21,13 @@ const EMPTY: Record<Filter, string> = {
 };
 
 interface BookingsScreenProps {
+  now: Date;
   todayId: string;
   upcoming: Booking[] | null;
   onOpen: (id: string) => void;
 }
 
-export function BookingsScreen({ todayId, upcoming, onOpen }: BookingsScreenProps) {
+export function BookingsScreen({ now, todayId, upcoming, onOpen }: BookingsScreenProps) {
   const [filter, setFilter] = useState<Filter>('Upcoming');
   const [search, setSearch] = useState('');
   const [pages, setPages] = useState(1);
@@ -39,13 +39,16 @@ export function BookingsScreen({ todayId, upcoming, onOpen }: BookingsScreenProp
 
   const ahead = upcoming ?? [];
   const before = past.bookings ?? [];
+  const stillAhead = ahead.filter((b) => b.status !== 'Cancelled' && !isOver(b, now));
+  // today's finished jobs, latest first like the rest of the past
+  const doneToday = ahead.filter((b) => isOver(b, now)).reverse();
   // a search looks everywhere, whatever the filter
   const shown = searching
     ? [...ahead, ...before].filter((b) => matchesSearch(b, search))
     : {
-        Upcoming: ahead.filter((b) => b.status !== 'Cancelled'),
-        Pending: ahead.filter((b) => b.status === 'Pending'),
-        Past: before.filter((b) => b.status !== 'Cancelled'),
+        Upcoming: stillAhead,
+        Pending: stillAhead.filter((b) => b.status === 'Pending'),
+        Past: [...doneToday, ...before].filter((b) => b.status !== 'Cancelled'),
         Cancelled: [...ahead, ...before].filter((b) => b.status === 'Cancelled'),
       }[filter];
 
@@ -69,18 +72,7 @@ export function BookingsScreen({ todayId, upcoming, onOpen }: BookingsScreenProp
       {!searching && (
         <div className="-mx-4 mt-3 flex gap-2 overflow-x-auto px-4 pb-1" role="group" aria-label="Show">
           {FILTERS.map((name) => (
-            <button
-              key={name}
-              type="button"
-              aria-pressed={filter === name}
-              onClick={() => { setFilter(name); setPages(1); }}
-              className={cn(
-                'min-h-11 shrink-0 rounded-full border px-3.5 text-sm font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
-                filter === name ? 'bg-secondary text-secondary-foreground' : 'bg-background',
-              )}
-            >
-              {name}
-            </button>
+            <FilterChip key={name} isOn={filter === name} onClick={() => { setFilter(name); setPages(1); }}>{name}</FilterChip>
           ))}
         </div>
       )}

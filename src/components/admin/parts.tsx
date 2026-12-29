@@ -28,6 +28,20 @@ export const SectionTitle = ({ children }: { children: ReactNode }) => (
   <h2 className="mb-2 mt-6 font-body text-sm font-bold">{children}</h2>
 );
 
+export const FilterChip = ({ isOn, onClick, children }: { isOn: boolean; onClick: () => void; children: ReactNode }) => (
+  <button
+    type="button"
+    aria-pressed={isOn}
+    onClick={onClick}
+    className={cn(
+      'min-h-11 shrink-0 rounded-full border px-3.5 text-sm font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+      isOn ? 'bg-secondary text-secondary-foreground' : 'bg-background',
+    )}
+  >
+    {children}
+  </button>
+);
+
 export const Loading = () => (
   <div className="flex h-32 items-center justify-center" role="status">
     <Loader2 className="h-8 w-8 animate-spin" aria-hidden />

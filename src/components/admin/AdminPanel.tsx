@@ -14,7 +14,7 @@ import {
 import { Button } from '@/components/ui/button';
 import { db } from '@/firebaseConfig';
 import { useToast } from '@/hooks/use-toast';
-import { useBlockedDays, useBooking, useDefaultSlots, useMessages, useNow, useUpcomingBookings, type Booking } from '@/lib/admin-bookings';
+import { useBlockedDays, useBooking, useDefaultSlots, useNow, useUnreadMessages, useUpcomingBookings, type Booking } from '@/lib/admin-bookings';
 import { emailBookingRescheduled, emailBookingStatus } from '@/lib/booking-emails';
 import { claimMissingSlots, dateIdOf, inShopTime, moveBooking, setBookingStatus, SlotTakenError, type BookingClash } from '@/lib/booking-slots';
 import { format } from 'date-fns';
@@ -36,8 +36,6 @@ const TABS = [
 ] as const;
 type Tab = (typeof TABS)[number]['id'];
 
-const MESSAGES_PER_PAGE = 25;
-
 /** The panel itself. Rendered only once the user is known to be an administrator. */
 export function AdminPanel({ user, onSignOut }: { user: User; onSignOut: () => void }) {
   const { toast } = useToast();
@@ -51,8 +49,7 @@ export function AdminPanel({ user, onSignOut }: { user: User; onSignOut: () => v
   const openedHere = useRef(false);
 
   const { bookings, error: bookingsError } = useUpcomingBookings(todayId);
-  const [messagesShown, setMessagesShown] = useState(MESSAGES_PER_PAGE);
-  const inbox = useMessages(messagesShown);
+  const inbox = useUnreadMessages();
   const defaultSlots = useDefaultSlots();
   const blockedDays = useBlockedDays();
   const fetched = useBooking(openId);
@@ -152,7 +149,7 @@ export function AdminPanel({ user, onSignOut }: { user: User; onSignOut: () => v
     }
   };
 
-  const unread = inbox.messages?.filter((m) => m.status === 'unread').length ?? 0;
+  const unread = inbox.messages?.length ?? 0;
   const isDecline = cancelling?.status === 'Pending';
 
   return (
@@ -207,16 +204,11 @@ export function AdminPanel({ user, onSignOut }: { user: User; onSignOut: () => v
               onOpen={openDetail} onConfirm={(b) => changeStatus(b, 'Confirmed')} onCancel={setCancelling}
             />
           )}
-          {tab === 'bookings' && <BookingsScreen todayId={todayId} upcoming={bookings} onOpen={openDetail} />}
+          {tab === 'bookings' && <BookingsScreen now={now} todayId={todayId} upcoming={bookings} onOpen={openDetail} />}
           {tab === 'calendar' && (
             <CalendarScreen todayId={todayId} bookings={bookings} blockedDays={blockedDays} defaultSlots={defaultSlots} onOpen={openDetail} />
           )}
-          {tab === 'inbox' && (
-            <InboxScreen
-              messages={inbox.messages} error={inbox.error} hasMore={inbox.hasMore}
-              onShowOlder={() => setMessagesShown((n) => n + MESSAGES_PER_PAGE)} onMarkAsRead={markAsRead}
-            />
-          )}
+          {tab === 'inbox' && <InboxScreen unread={inbox} onMarkAsRead={markAsRead} />}
         </div>
       </div>
 
