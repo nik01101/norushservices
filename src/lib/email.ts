@@ -365,6 +365,101 @@ export async function sendBookingCancellationEmail(data: {
   }
 }
 
+/** `confirmed` is false while the business still has to accept the booking. */
+export async function sendBookingRescheduledEmail(data: {
+  customerName: string;
+  customerEmail: string;
+  serviceName: string;
+  formattedDate: string;
+  formattedTime: string;
+  customerAddress: string;
+  move?: MoveDetails;
+  additionalInfo?: string;
+}, confirmed: boolean) {
+  const apiKey = process.env.RESEND_API_KEY;
+
+  if (!apiKey) {
+    console.warn(
+      '[EMAIL WARNING] RESEND_API_KEY not set. Reschedule email not sent to:',
+      data.customerEmail
+    );
+    return { success: false, reason: 'RESEND_API_KEY not configured' };
+  }
+
+  try {
+    const senderEmail = process.env.RESEND_FROM_EMAIL || 'No Rush <bookings@norushservices.com>';
+
+    const res = await fetch('https://api.resend.com/emails', {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${apiKey}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        from: senderEmail,
+        to: [data.customerEmail],
+        subject: `New Time for Your No Rush Booking - ${data.serviceName}`,
+        html: `<!DOCTYPE html>
+<html>
+<head><meta charset="utf-8"><title>Booking Rescheduled - No Rush</title></head>
+<body style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background-color: #f6f6f6; margin: 0; padding: 24px; color: #1f2937;">
+  <div style="max-width: 580px; margin: 0 auto; background: #fff; border-radius: 16px; overflow: hidden; box-shadow: 0 4px 12px rgba(0,0,0,0.06); border: 1px solid #e5e7eb;">
+
+    <!-- Header -->
+    <div style="background-color: #bd702d; padding: 24px; text-align: center;">
+      <h1 style="color: #fff; margin: 0; font-size: 24px; font-weight: 700; letter-spacing: 0.5px;">No Rush</h1>
+      <p style="color: #fde8d7; margin: 4px 0 0 0; font-size: 13px;">Professional Assembly & Moving • NYC</p>
+    </div>
+
+    <!-- Body -->
+    <div style="padding: 32px 24px;">
+      <h2 style="font-size: 20px; color: #bd702d; margin-top: 0;">Your Booking Has a New Time</h2>
+      <p style="font-size: 15px; line-height: 1.6; color: #4b5563;">
+        Hi <strong>${escapeHtml(data.customerName)}</strong>, your booking for <strong>${escapeHtml(data.serviceName)}</strong> has been moved to <strong>${escapeHtml(data.formattedDate)} at ${escapeHtml(data.formattedTime)}</strong>.${confirmed ? '' : ' We will email you again once it is confirmed.'}
+      </p>
+
+      <div style="background-color: #f9fafb; border-radius: 12px; padding: 20px; margin: 24px 0; border: 1px solid #f3f4f6;">
+        <h3 style="font-size: 14px; text-transform: uppercase; color: #6b7280; margin: 0 0 16px 0; letter-spacing: 0.5px;">New Booking Details</h3>
+        <table style="width: 100%; border-collapse: collapse; font-size: 14px;">
+          <tr><td style="padding: 6px 0; color: #6b7280;">Service:</td><td style="padding: 6px 0; font-weight: 600; text-align: right; color: #111827;">${escapeHtml(data.serviceName)}</td></tr>
+          <tr><td style="padding: 6px 0; color: #6b7280;">Date:</td><td style="padding: 6px 0; font-weight: 600; text-align: right; color: #111827;">${escapeHtml(data.formattedDate)}</td></tr>
+          <tr><td style="padding: 6px 0; color: #6b7280;">Time:</td><td style="padding: 6px 0; font-weight: 600; text-align: right; color: #111827;">${escapeHtml(data.formattedTime)}</td></tr>
+          ${locationTableRows(data)}
+          ${data.additionalInfo ? `<tr><td style="padding: 6px 0; color: #6b7280; vertical-align: top;">Notes:</td><td style="padding: 6px 0; text-align: right; color: #4b5563;">${escapeHtml(data.additionalInfo)}</td></tr>` : ''}
+        </table>
+      </div>
+
+      <p style="font-size: 15px; line-height: 1.6; color: #4b5563; margin-top: 8px;">
+        If this time doesn't work for you or you have any questions, please reach out:
+      </p>
+      <p style="font-size: 14px; margin-top: 8px;">
+        Call or text us anytime at <a href="tel:9296372276" style="color: #bd702d; font-weight: 600;">(929) 637-2276</a>
+      </p>
+    </div>
+
+    <!-- Footer -->
+    <div style="background-color: #f3f4f6; padding: 16px; text-align: center; font-size: 12px; color: #9ca3af;">
+      &copy; ${new Date().getFullYear()} No Rush Services &bull; New York City, NY
+    </div>
+
+  </div>
+</body>
+</html>`,
+      }),
+    });
+
+    if (!res.ok) {
+      const errorText = await res.text();
+      throw new Error(`Resend API error (${res.status}): ${errorText}`);
+    }
+
+    return { success: true };
+  } catch (error) {
+    console.error('[EMAIL ERROR] Failed to send reschedule email:', error);
+    return { success: false, error };
+  }
+}
+
 // ==================== Contact Form ====================
 
 /** Tells the business about a message from the contact form. Replying writes to the visitor. */

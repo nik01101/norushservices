@@ -6,6 +6,7 @@ import { inShopTime } from '@/lib/booking-slots';
 import {
   sendBookingCancellationEmail,
   sendBookingConfirmationEmails,
+  sendBookingRescheduledEmail,
   sendBookingStatusConfirmationEmail,
 } from '@/lib/email';
 import { adminAuth, adminDb } from '@/lib/firebase-admin';
@@ -64,13 +65,25 @@ export async function emailNewBooking(bookingId: string) {
   if (booking) await sendBookingConfirmationEmails(await emailDataOf(booking));
 }
 
-/** After an administrator confirms or cancels a booking: tells the customer. */
-export async function emailBookingStatus(bookingId: string, idToken: string) {
-  if (!isId(bookingId) || typeof idToken !== 'string') return;
+/** The booking an administrator just changed. Throws when the caller is not one. */
+async function bookingForAdmin(bookingId: string, idToken: string) {
+  if (!isId(bookingId) || typeof idToken !== 'string') return undefined;
   const { uid } = await adminAuth.verifyIdToken(idToken);
   if (!(await adminDb.doc(`admins/${uid}`).get()).exists) throw new Error('Administrators only.');
+  return (await adminDb.doc(`bookings/${bookingId}`).get()).data();
+}
 
-  const booking = (await adminDb.doc(`bookings/${bookingId}`).get()).data();
-  if (booking?.status === 'Confirmed') await sendBookingStatusConfirmationEmail(await emailDataOf(booking));
-  if (booking?.status === 'Cancelled') await sendBookingCancellationEmail(await emailDataOf(booking));
+/** After an administrator confirms or cancels a booking: tells the customer. Returns whether it was sent. */
+export async function emailBookingStatus(bookingId: string, idToken: string) {
+  const booking = await bookingForAdmin(bookingId, idToken);
+  if (booking?.status === 'Confirmed') return (await sendBookingStatusConfirmationEmail(await emailDataOf(booking))).success;
+  if (booking?.status === 'Cancelled') return (await sendBookingCancellationEmail(await emailDataOf(booking))).success;
+  return false;
+}
+
+/** After an administrator moves a booking: tells the customer the new time. Returns whether it was sent. */
+export async function emailBookingRescheduled(bookingId: string, idToken: string) {
+  const booking = await bookingForAdmin(bookingId, idToken);
+  if (!booking || booking.status === 'Cancelled') return false;
+  return (await sendBookingRescheduledEmail(await emailDataOf(booking), booking.status === 'Confirmed')).success;
 }
